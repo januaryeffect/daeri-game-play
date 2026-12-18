@@ -3,68 +3,278 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1424">
+<meta name="theme-color" content="#070b1a">
 <title>막콜 잡으면 퇴근 (시제품)</title>
 <style>
   :root {
-    --bg: #0f1424; --card: #1a2138; --card2: #222b47; --text: #eef1f8; --sub: #9aa4c0;
-    --accent: #ffc94d; --good: #5fd38d; --bad: #ff6b6b; --line: #2e3858;
+    --bg: #070b1a; --bg2: #0d1430; --card: rgba(22, 30, 62, .82); --card2: #1b2550; --line: rgba(130, 150, 255, .16);
+    --text: #eef2ff; --sub: #8f9ac4; --dim: #5c6690;
+    --cyan: #5ef2ff; --pink: #ff5fa8; --amber: #ffc24d; --good: #59e8a0; --bad: #ff5d6c; --violet: #9d8cff;
+    --r: 18px;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
     -webkit-text-size-adjust: 100%; }
+  body { min-height: 100vh; background:
+    radial-gradient(120% 60% at 85% -10%, rgba(94, 242, 255, .13), transparent 60%),
+    radial-gradient(90% 50% at 0% 0%, rgba(255, 95, 168, .10), transparent 60%),
+    linear-gradient(180deg, #070b1a 0%, #0b1130 60%, #0a0e24 100%); background-attachment: fixed; }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
   #app { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  header { position: sticky; top: 0; z-index: 5; background: rgba(15,20,36,.96); backdrop-filter: blur(6px);
-    padding: 10px 14px 8px; border-bottom: 1px solid var(--line); }
-  .row1 { display: flex; justify-content: space-between; align-items: baseline; }
-  .clock { font-size: 26px; font-weight: 800; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
-  .money { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
-  .loc { font-size: 13px; color: var(--sub); margin-top: 2px; }
-  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 8px; font-size: 12px; }
-  .bar { display: flex; align-items: center; gap: 6px; }
-  .bar .lbl { width: 30px; color: var(--sub); }
-  .bar .track { flex: 1; height: 8px; background: #2a3352; border-radius: 4px; overflow: hidden; }
-  .bar .fill { height: 100%; border-radius: 4px; transition: width .3s; }
-  .bar .val { width: 62px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
-  main { flex: 1; padding: 14px; }
-  .flash { background: #1d2a3f; border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 12px;
-    margin-bottom: 12px; font-size: 14px; line-height: 1.5; white-space: pre-line; }
-  .flash .fx { display: block; margin-top: 4px; font-size: 13px; color: var(--sub); }
-  .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
-  .card h2 { margin: 0 0 8px; font-size: 19px; }
-  .card .tag { display: inline-block; font-size: 11px; color: var(--bg); background: var(--accent);
-    border-radius: 10px; padding: 2px 8px; margin-bottom: 8px; font-weight: 700; }
-  .card p { margin: 0; line-height: 1.6; font-size: 15px; white-space: pre-line; }
-  .opts { display: flex; flex-direction: column; gap: 8px; }
-  button.opt { text-align: left; width: 100%; border: 1px solid var(--line); background: var(--card2); color: var(--text);
-    border-radius: 12px; padding: 12px 14px; font-size: 15px; font-family: inherit; line-height: 1.4; cursor: pointer; }
-  button.opt:active { transform: scale(.98); background: #2b3658; }
-  button.opt .sub { display: block; font-size: 12.5px; color: var(--sub); margin-top: 3px; white-space: pre-line; }
-  button.opt.primary { border-color: var(--accent); }
-  button.opt:disabled { opacity: .4; }
-  .chip { display: inline-block; font-size: 11px; border: 1px solid var(--accent); color: var(--accent);
-    border-radius: 8px; padding: 0 6px; margin-left: 4px; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
-  .stat { background: var(--card2); border-radius: 10px; padding: 10px; }
-  .stat .k { font-size: 12px; color: var(--sub); }
-  .stat .v { font-size: 18px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .titles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-  .title-badge { background: var(--accent); color: var(--bg); font-weight: 800; border-radius: 16px; padding: 5px 12px; font-size: 14px; }
-  .title-desc { font-size: 13px; color: var(--sub); line-height: 1.5; }
-  details { margin-top: 14px; color: var(--sub); font-size: 13px; }
-  details ol { padding-left: 20px; line-height: 1.6; }
-  .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #000c; color: #fff;
-    padding: 10px 16px; border-radius: 20px; font-size: 14px; display: none; z-index: 10; }
-  .muted { color: var(--sub); font-size: 13px; line-height: 1.6; }
+  main { flex: 1; padding: 12px 14px 28px; }
+  .screen { animation: rise .32s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- HUD ---------- */
+  header#hud { position: sticky; top: 0; z-index: 5; padding: 10px 14px 8px;
+    background: linear-gradient(180deg, rgba(7, 11, 26, .97), rgba(9, 14, 34, .9)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line); }
+  header#hud.danger { box-shadow: inset 0 0 0 1px rgba(255, 93, 108, .5), 0 8px 30px -8px rgba(255, 93, 108, .55); animation: danger 1.4s ease-in-out infinite; }
+  @keyframes danger { 50% { box-shadow: inset 0 0 0 1px rgba(255, 93, 108, .9), 0 8px 36px -6px rgba(255, 93, 108, .8); } }
+  .h1 { display: flex; justify-content: space-between; align-items: flex-end; }
+  .clock { font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: .5px; color: #fff; text-shadow: 0 0 18px rgba(94, 242, 255, .55); }
+  .clock small { display: block; font-size: 11px; font-weight: 600; color: var(--sub); letter-spacing: 0; text-shadow: none; margin-top: 4px; }
+  .purse { text-align: right; position: relative; }
+  .money { font-size: 24px; line-height: 1; font-weight: 800; color: var(--amber); text-shadow: 0 0 16px rgba(255, 194, 77, .35); }
+  .money.neg { color: var(--bad); text-shadow: none; }
+  .goalline { margin-top: 5px; font-size: 11px; color: var(--sub); }
+  .goalbar { height: 4px; width: 132px; margin: 4px 0 0 auto; border-radius: 2px; background: rgba(255, 255, 255, .09); overflow: hidden; }
+  .goalbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--amber), #ff9d4d); border-radius: 2px; transition: width .6s; }
+  .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 10px; }
+  .g { position: relative; }
+  .g .top { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-bottom: 3px; }
+  .g .top b { color: var(--text); font-size: 13px; }
+  .g .top b.low { color: var(--bad); }
+  .track { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .09); overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 4px; transition: width .5s cubic-bezier(.2, .8, .2, 1), background .3s; }
+  .h3 { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: 12px; color: var(--sub); flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  .pill.star { color: var(--amber); }
+  .pill.combo { color: #07101f; background: var(--cyan); border-color: transparent; box-shadow: 0 0 14px rgba(94, 242, 255, .6); }
+  .pill.surge { color: #1a0612; background: var(--pink); border-color: transparent; box-shadow: 0 0 14px rgba(255, 95, 168, .6); }
+  .pill.snow { color: #dff; }
+  .warn { display: inline-flex; gap: 4px; align-items: center; }
+  .warn i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--dim); display: block; }
+  .warn i.on { background: var(--bad); border-color: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .night { position: relative; height: 3px; margin-top: 9px; background: rgba(255, 255, 255, .08); border-radius: 2px; }
+  .night i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, var(--violet), var(--cyan)); transition: width .5s; }
+  .night u { position: absolute; top: -3px; width: 1px; height: 9px; background: var(--dim); }
+  .delta { position: absolute; right: 0; top: -4px; font-size: 13px; font-weight: 800; pointer-events: none; animation: floatup 1.3s ease-out both; }
+  .delta.up { color: var(--good); } .delta.down { color: var(--bad); }
+  .purse .delta { top: 22px; }
+  @keyframes floatup { 0% { opacity: 0; transform: translateY(6px) scale(.9); } 15% { opacity: 1; transform: translateY(0) scale(1.1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+  /* ---------- 공통 카드 ---------- */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 12px;
+    box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .9); }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--cyan); text-transform: uppercase; }
+  h2 { margin: 6px 0 8px; font-size: 21px; line-height: 1.3; letter-spacing: -.3px; }
+  p { margin: 0; line-height: 1.7; font-size: 15.5px; white-space: pre-line; color: #dde3fb; }
+  .muted { color: var(--sub); font-size: 12.5px; }
+  .flash { border-radius: 14px; padding: 11px 13px; margin-bottom: 10px; background: rgba(94, 242, 255, .07); border: 1px solid rgba(94, 242, 255, .22);
+    font-size: 14px; line-height: 1.6; white-space: pre-line; animation: rise .3s both; }
+  .flash b { display: block; font-size: 11px; letter-spacing: 1px; color: var(--cyan); margin-bottom: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chip { font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, .07); color: var(--sub); white-space: nowrap; }
+  .chip.up { background: rgba(89, 232, 160, .14); color: var(--good); }
+  .chip.down { background: rgba(255, 93, 108, .14); color: var(--bad); }
+  .chip.neon { background: rgba(255, 95, 168, .16); color: var(--pink); }
+  .chip.home { background: rgba(89, 232, 160, .14); color: var(--good); }
+  .chip.gold { background: rgba(255, 194, 77, .15); color: var(--amber); }
+
+  /* ---------- 미니맵 ---------- */
+  .map { position: relative; border-radius: var(--r); overflow: hidden; margin-bottom: 12px; border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(14, 20, 48, .9), rgba(10, 14, 34, .9)); }
+  .map svg { display: block; width: 100%; height: auto; }
+  .map .cap { position: absolute; left: 12px; top: 9px; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--sub); }
+  .map .cap b { color: var(--text); }
+  .pulse { animation: pulse 1.6s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes pulse { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+  .dash { stroke-dasharray: 5 5; animation: dash 1.2s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -20; } }
+
+  /* ---------- 콜 카드 ---------- */
+  .sect { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px 8px; }
+  .sect h3 { margin: 0; font-size: 17px; letter-spacing: -.2px; }
+  .sect span { font-size: 12px; color: var(--sub); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .call { display: block; width: 100%; text-align: left; position: relative; overflow: hidden; margin-bottom: 9px; padding: 13px 14px 12px 18px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; transition: transform .08s, border-color .15s; animation: rise .35s both; }
+  .call::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c, var(--cyan)); box-shadow: 0 0 14px var(--c, var(--cyan)); }
+  .call:active { transform: scale(.985); border-color: var(--c, var(--cyan)); }
+  .call .r1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .call .route { font-size: 17px; font-weight: 800; letter-spacing: -.3px; }
+  .call .route em { font-style: normal; color: var(--dim); margin: 0 5px; font-weight: 400; }
+  .call .fare { font-size: 19px; font-weight: 800; color: var(--amber); white-space: nowrap; }
+  .call .r2 { display: flex; justify-content: space-between; margin-top: 3px; font-size: 12.5px; color: var(--sub); }
+  .call .r2 b { color: var(--text); font-weight: 600; }
+  .call.special { border-color: rgba(89, 232, 160, .5); background: linear-gradient(135deg, rgba(89, 232, 160, .1), var(--card) 55%); }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .act { text-align: left; padding: 11px 12px; border-radius: 14px; background: rgba(255, 255, 255, .045); border: 1px solid var(--line); transition: transform .08s, background .15s; min-height: 62px; }
+  .act:active { transform: scale(.97); background: rgba(255, 255, 255, .1); }
+  .act .t { display: flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 700; }
+  .act .t svg { width: 15px; height: 15px; flex: none; color: var(--cyan); }
+  .act .s { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.4; color: var(--sub); }
+  .act.wide { grid-column: 1 / -1; }
+  .act.quit .t svg { color: var(--violet); }
+  .act.hot { border-color: rgba(255, 95, 168, .5); } .act.hot .t svg { color: var(--pink); }
+  .move { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; text-align: left; margin-bottom: 8px; padding: 13px 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; animation: rise .35s both; }
+  .move:active { transform: scale(.985); }
+  .move .t { font-size: 15.5px; font-weight: 700; } .move .s { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .move .c { font-size: 16px; font-weight: 800; color: var(--amber); white-space: nowrap; } .move .c.free { color: var(--good); } .move .c.exp { color: var(--bad); }
+
+  /* ---------- 이벤트 카드 ---------- */
+  .event { position: relative; padding: 20px 18px 18px; border-radius: 22px; margin-bottom: 12px; overflow: hidden;
+    background: linear-gradient(160deg, #1d2760 0%, #141b44 55%, #10163a 100%); border: 1px solid rgba(157, 140, 255, .4);
+    box-shadow: 0 18px 50px -20px rgba(120, 100, 255, .7), inset 0 1px 0 rgba(255, 255, 255, .08);
+    animation: deal .5s cubic-bezier(.2, .9, .25, 1.1) both; transform-origin: 50% 100%; }
+  @keyframes deal { 0% { opacity: 0; transform: translateY(40px) rotate(-4deg) scale(.92); } 100% { opacity: 1; transform: none; } }
+  .event::after { content: ""; position: absolute; right: -40px; top: -40px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, rgba(157, 140, 255, .35), transparent 70%); pointer-events: none; }
+  .event .no { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--violet); }
+  .event .badge { padding: 2px 8px; border-radius: 6px; font-size: 10.5px; letter-spacing: 1px; background: var(--cyan); color: #06101e; margin-left: 6px; }
+  .event h2 { font-size: 23px; margin: 10px 0 10px; }
+  .event.rare { background: linear-gradient(160deg, #4a2a10 0%, #2a1a3e 50%, #141b44 100%); border-color: rgba(255, 194, 77, .75);
+    box-shadow: 0 18px 60px -18px rgba(255, 194, 77, .75), inset 0 1px 0 rgba(255, 255, 255, .12); }
+  .event.rare .no { color: var(--amber); } .event.rare::after { background: radial-gradient(circle, rgba(255, 194, 77, .4), transparent 70%); }
+  .event.rare .badge.r { background: var(--amber); }
+  .event.rare::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .13) 50%, transparent 65%); background-size: 250% 100%; animation: shine 2.6s linear infinite; pointer-events: none; }
+  @keyframes shine { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+  .choice { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; margin-bottom: 9px; padding: 14px; border-radius: 16px;
+    background: var(--card); border: 1px solid var(--line); font-size: 15.5px; font-weight: 600; line-height: 1.4; animation: rise .4s both; }
+  .choice:nth-child(2) { animation-delay: .06s; } .choice:nth-child(3) { animation-delay: .12s; }
+  .choice:active { transform: scale(.985); border-color: var(--violet); }
+  .choice .k { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--violet); background: rgba(157, 140, 255, .15); }
+  .choice[disabled] { opacity: .4; }
+  .choice small { display: block; font-size: 11.5px; font-weight: 500; color: var(--bad); margin-top: 2px; }
+
+  /* ---------- 버튼 ---------- */
+  .btn { display: block; width: 100%; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); font-size: 16px; font-weight: 800; text-align: center; transition: transform .08s; }
+  .btn:active { transform: scale(.98); }
+  .btn.primary { border: 0; color: #06101e; background: linear-gradient(135deg, var(--cyan), #7aa8ff); box-shadow: 0 10px 30px -8px rgba(94, 242, 255, .65); }
+  .btn.gold { border: 0; color: #2a1800; background: linear-gradient(135deg, #ffd978, #ff9d4d); box-shadow: 0 10px 30px -8px rgba(255, 180, 77, .6); }
+  .btn small { display: block; font-size: 11.5px; font-weight: 600; opacity: .75; margin-top: 2px; }
+  .btnrow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .btnrow .btn { padding: 12px 6px; font-size: 13.5px; font-weight: 700; }
+  .btnrow .btn b { display: block; font-size: 11px; color: var(--cyan); font-weight: 700; margin-top: 2px; }
+
+  /* ---------- 로비 ---------- */
+  .hero { position: relative; height: 218px; margin: -12px -14px 0; overflow: hidden; }
+  .hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .logo { position: absolute; left: 20px; bottom: 30px; }
+  .logo .a { font-size: 13px; font-weight: 700; letter-spacing: 3px; color: var(--cyan); }
+  .logo .b { font-size: 40px; line-height: 1.08; font-weight: 900; letter-spacing: -1.5px; margin-top: 6px; text-shadow: 0 0 24px rgba(94, 242, 255, .5); }
+  .logo .b i { font-style: normal; color: var(--amber); text-shadow: 0 0 24px rgba(255, 194, 77, .6); }
+  .rank { display: flex; gap: 14px; align-items: center; }
+  .emblem { flex: none; width: 62px; height: 62px; }
+  .rank .nm { font-size: 20px; font-weight: 800; letter-spacing: -.3px; } .rank .lv { font-size: 11px; font-weight: 700; color: var(--cyan); letter-spacing: 1.5px; }
+  .xpbar { height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .09); overflow: hidden; margin: 12px 0 6px; }
+  .xpbar i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--violet), var(--cyan)); box-shadow: 0 0 12px rgba(94, 242, 255, .6); transition: width 1.1s cubic-bezier(.2, .8, .2, 1); }
+  .xpbar.gold i { background: linear-gradient(90deg, #ff9d4d, var(--amber)); box-shadow: 0 0 12px rgba(255, 194, 77, .6); }
+  .between { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--sub); }
+  .between b { color: var(--text); }
+  .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .trio > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 11px 10px; }
+  .trio .k { font-size: 11px; color: var(--sub); } .trio .v { font-size: 16px; font-weight: 800; margin-top: 3px; white-space: nowrap; }
+  .trio .v.gold { color: var(--amber); }
+  .hist { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 13px; }
+  .hist:first-of-type { border-top: 0; }
+  .hist .gr { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 900; font-size: 13px; background: rgba(255, 255, 255, .08); }
+  .gr.S, .gr.A { color: var(--amber); } .gr.B, .gr.C { color: var(--cyan); } .gr.D { color: var(--sub); } .gr.F { color: var(--bad); }
+  .hist .w { margin-left: auto; font-weight: 700; }
+  .foot { text-align: center; font-size: 11px; color: var(--dim); margin-top: 18px; line-height: 1.8; }
+  .foot button { background: none; border: 0; color: var(--dim); text-decoration: underline; font-size: 11px; padding: 4px; }
+  .mission { display: flex; align-items: center; gap: 9px; padding: 7px 0; font-size: 14px; }
+  .mission .box { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--dim); display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #06101e; }
+  .mission.done .box { background: var(--good); border-color: var(--good); }
+  .mission.done .box::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid #06101e; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+  .mission.done span { color: var(--good); }
+  .mission.fail span { color: var(--sub); }
+  .mission em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--sub); white-space: nowrap; }
+
+  /* ---------- 상점·도감 ---------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 14px; }
+  .topbar h2 { margin: 0; font-size: 22px; }
+  .back { padding: 8px 14px; border-radius: 12px; background: rgba(255, 255, 255, .07); border: 1px solid var(--line); font-size: 13.5px; font-weight: 700; }
+  .gear { display: flex; gap: 12px; align-items: flex-start; }
+  .gear .ic { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: rgba(94, 242, 255, .1); color: var(--cyan); }
+  .gear .ic svg { width: 24px; height: 24px; }
+  .gear .nm { font-size: 16.5px; font-weight: 800; } .gear .sh { font-size: 13px; color: var(--cyan); margin-top: 2px; font-weight: 600; }
+  .gear .ds { font-size: 12.5px; color: var(--sub); margin-top: 5px; line-height: 1.55; }
+  .gear .buy { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .gear .price { font-size: 16px; font-weight: 800; color: var(--amber); }
+  .gear .buy button { padding: 9px 16px; border-radius: 12px; border: 0; font-size: 13.5px; font-weight: 800; color: #06101e; background: linear-gradient(135deg, var(--cyan), #7aa8ff); }
+  .gear .buy button[disabled] { background: rgba(255, 255, 255, .08); color: var(--sub); }
+  .card.owned { border-color: rgba(89, 232, 160, .4); } .card.owned .ic { background: rgba(89, 232, 160, .12); color: var(--good); }
+  .card.locked { opacity: .55; }
+  .dex { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .dx { position: relative; aspect-ratio: 1 / 1.02; border-radius: 13px; padding: 9px 8px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+    background: linear-gradient(160deg, #1d2760, #131a40); border: 1px solid rgba(157, 140, 255, .35); }
+  .dx .n { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--violet); }
+  .dx .t { font-size: 12.5px; font-weight: 700; line-height: 1.35; letter-spacing: -.3px; word-break: keep-all; }
+  .dx .x { font-size: 10px; color: var(--sub); }
+  .dx.rare { background: linear-gradient(160deg, #4a2a10, #2a1a3e 60%, #141b44); border-color: rgba(255, 194, 77, .7); box-shadow: 0 0 16px -4px rgba(255, 194, 77, .6); }
+  .dx.rare .n { color: var(--amber); }
+  .dx.un { background: rgba(255, 255, 255, .03); border: 1px dashed var(--line); }
+  .dx.un .t { font-size: 24px; color: var(--dim); text-align: center; } .dx.un .n { color: var(--dim); }
+  .tchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tchips span { font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: rgba(255, 194, 77, .13); color: var(--amber); }
+  .tchips span.un { background: rgba(255, 255, 255, .05); color: var(--dim); }
+
+  /* ---------- 결과(영수증 카드) ---------- */
+  .receipt { position: relative; margin-bottom: 14px; padding: 22px 18px 16px; color: #1b1f33; background: #f4f1e8; border-radius: 6px 6px 0 0;
+    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .9); animation: print .7s cubic-bezier(.2, .8, .2, 1) both; transform-origin: top; }
+  @keyframes print { from { opacity: 0; transform: translateY(-16px) scaleY(.9); } to { opacity: 1; transform: none; } }
+  .receipt::after { content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 10px;
+    background: linear-gradient(-45deg, transparent 7px, #f4f1e8 0) 0 0 / 14px 10px repeat-x, linear-gradient(45deg, transparent 7px, #f4f1e8 0) 0 0 / 14px 10px repeat-x; }
+  .receipt .hd { text-align: left; font-size: 11px; letter-spacing: 3px; font-weight: 700; color: #7b7f95; }
+  .receipt .sub { text-align: left; font-size: 13px; font-weight: 700; margin-top: 4px; }
+  .receipt .net { text-align: left; font-size: 42px; font-weight: 900; letter-spacing: -1.5px; margin: 14px 0 0; }
+  .receipt .net.neg { color: #d2334a; }
+  .receipt .netk { text-align: left; font-size: 12px; color: #7b7f95; margin-top: 2px; }
+  .receipt .gbar { height: 6px; border-radius: 3px; background: #dcd8cb; margin: 12px 0 4px; overflow: hidden; }
+  .receipt .gbar i { display: block; height: 100%; background: #1b1f33; border-radius: 3px; transition: width 1.2s cubic-bezier(.2, .8, .2, 1); }
+  .receipt .quote { margin: 14px 0 12px; padding: 12px 12px; border-radius: 10px; background: #1b1f33; color: #fff; font-size: 15px; font-weight: 700; line-height: 1.55; text-align: center; word-break: keep-all; }
+  .receipt .badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .receipt .badges span { padding: 4px 11px; border-radius: 999px; border: 1.5px solid #1b1f33; font-size: 12.5px; font-weight: 800; }
+  .receipt .rows { margin-top: 14px; border-top: 1.5px dashed #b9b5a6; padding-top: 10px; font-size: 13px; }
+  .receipt .rows div { display: flex; justify-content: space-between; padding: 2.5px 0; }
+  .receipt .rows .tot { border-top: 1.5px dashed #b9b5a6; margin-top: 6px; padding-top: 8px; font-weight: 900; font-size: 15px; }
+  .receipt .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; margin-top: 12px; border-top: 1.5px dashed #b9b5a6; padding-top: 12px; text-align: center; }
+  .receipt .grid .k { font-size: 10.5px; color: #7b7f95; } .receipt .grid .v { font-size: 15px; font-weight: 800; }
+  .receipt .tag { text-align: center; margin-top: 12px; font-size: 10.5px; letter-spacing: 1px; color: #9a9db0; }
+  .stamp { position: absolute; right: 14px; top: 18px; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+    border: 3px double #d2334a; color: #d2334a; font-weight: 900; transform: rotate(-14deg); opacity: .9; animation: stamp .45s .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+  .stamp b { display: block; font-size: 32px; line-height: 1; } .stamp small { display: block; font-size: 9.5px; letter-spacing: 1px; margin-top: 2px; }
+  .stamp.good { border-color: #1d6fd1; color: #1d6fd1; } .stamp.txt b { font-size: 17px; }
+  @keyframes stamp { from { opacity: 0; transform: rotate(-14deg) scale(2.4); } to { opacity: .9; transform: rotate(-14deg) scale(1); } }
+  .xpparts { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 2px; }
+  details { margin-top: 14px; color: var(--sub); font-size: 13px; } details ol { padding-left: 20px; line-height: 1.7; }
+
+  /* ---------- 오버레이·토스트 ---------- */
+  #overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgba(4, 6, 16, .86); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .3s both; }
+  #overlay[hidden] { display: none; }
+  @keyframes fade { from { opacity: 0; } }
+  .promo { width: 100%; max-width: 360px; text-align: center; padding: 30px 22px 22px; border-radius: 26px; background: linear-gradient(170deg, #25307a, #131a44); border: 1px solid rgba(94, 242, 255, .5);
+    box-shadow: 0 0 80px -10px rgba(94, 242, 255, .6); animation: pop .55s cubic-bezier(.3, 1.5, .5, 1) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.7); } }
+  .promo .emblem { width: 96px; height: 96px; margin: 0 auto 10px; display: block; filter: drop-shadow(0 0 18px rgba(94, 242, 255, .7)); }
+  .promo .up { font-size: 12px; font-weight: 800; letter-spacing: 4px; color: var(--cyan); }
+  .promo .nm { font-size: 30px; font-weight: 900; margin: 6px 0 4px; letter-spacing: -.5px; }
+  .promo .pk { font-size: 14px; color: #cfd6ff; line-height: 1.6; margin: 10px 0 18px; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; background: #fff; color: #06101e; padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 800; display: none; white-space: nowrap; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+  .noanim *, .noanim *::before, .noanim *::after { animation: none !important; transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
 </style>
 </head>
 <body>
 <div id="app">
-  <header id="hud"></header>
+  <header id="hud" hidden></header>
   <main id="view"></main>
 </div>
+<div id="overlay" hidden></div>
 <div class="toast" id="toast"></div>
 
 <!-- ===================== 데이터 (Swift 이전 시 그대로 구조체/JSON으로 옮김) ===================== -->
@@ -76,10 +286,26 @@ const GAME = {
   lastTrain: 270,       // 00:30 막차
   firstTrain: 550,      // 05:10 첫차
   shuttleStart: 270, shuttleEnd: 510, // 반딧불 셔틀 00:30~04:30
-  goal: 150000,         // 오늘 밤 목표 순수익
+  goals: [120000, 140000, 160000, 180000, 200000, 225000, 250000], // 등급별 오늘 밤 목표 순수익
   commission: 0.2,      // 달무리 수수료 20%
+  ownerCommission: 0.08, // 업체 사장이 되면 내 업체 수수료
   dailyFee: 6000,       // 프로그램 사용료·보험료 일할
   start: { hp: 100, mental: 80, rating: 4.5 },
+  // 피로: fatigueStart 이후 fatigueEvery분마다 체력 -1, mentalStart 이후 mentalEvery분마다 멘탈 -1
+  fatigueStart: 180, fatigueEvery: 17, mentalStart: 240, mentalEvery: 12,
+  walkHpPerKm: 3, driveHpBase: 4, driveHpPerKm: 0.2, driveHpLate: 3,
+  grumpyMental: 25, grumpyChance: 0.4, // 멘탈이 이 값 미만이면 손님에게 퉁명스러워져 평점이 깎일 수 있다
+  sleepyHp: 25, sleepyChance: 0.3,   // 체력이 이 값 미만이면 운행마다 졸음 신고 위험
+  restHp: 14, restMental: 5, restCost: 3000,
+  comboBonus: 2000, comboMax: 8000,  // 연속 콜 보너스: (연속 수-1) x 2,000원, 최대 8,000원
+  surgeChance: 0.16, surgeMul: 1.5, surgeMin: 50, // 번화가 할증: 콜 목록을 볼 때마다 확률로 50분간 운임 x1.5
+  remoteMul: 1.45,      // 오지(외곽 단지) 장거리 콜 운임 배수
+  shareTaxi: 0.4,       // 기사 합승 택시: 택시비의 40%
+  collapseBill: 20000,  // 체력 방전 엔딩의 응급실·약값
+  lottoChance: 0.1, lottoPrize: 300000,
+  missionBonus: 5000, missionCount: 3,
+  maxWarn: 3,
+  xp: { perNet: 2500, perCall: 4, mission: 20, newCard: 5, goal: 30, safe: 10, failMul: 0.5 },
 };
 
 // hub: 3 대형 번화가, 2 번화가, 1 주거지, 0 외곽 산업단지(대중교통·킥보드 거의 없음)
@@ -98,6 +324,8 @@ const REGIONS = [
   { id: 'uijeongbu', name: '의정부', x: 3,   y: 28,  hub: 1, kick: true },
   { id: 'hanam',     name: '하남',   x: 15,  y: 3,   hub: 1, kick: true },
   { id: 'sandan',    name: '서해 산업단지', x: -28, y: -20, hub: 0, kick: false },
+  { id: 'mullyu',    name: '동부 물류단지', x: 25,  y: -9,  hub: 0, kick: false },
+  { id: 'jeonwon',   name: '북부 전원마을', x: -13, y: 28,  hub: 0, kick: false },
 ];
 const HOME_CANDIDATES = ['nowon', 'ilsan', 'bundang', 'suwon', 'incheon', 'uijeongbu', 'hanam'];
 
@@ -113,6 +341,8 @@ const CALL_TAGS = [
 ];
 
 // 이벤트 카드. phase: precall(콜 수락 직후) / pickup(손님 만남) / ride(운행 중) / arrive(도착) / street(내린 뒤·대기 중) / start(출근)
+// rare: true 는 희귀 카드(도감에서 빛남). cond 추가 키: noGear(그 장비가 없을 때만) minCalls(오늘 콜 수)
+// fx 추가 키: surgeGo(다른 번화가에 할증이 터지고 그곳으로 이동)
 // cond: tag(이 특이사항 콜에서만) tagBoost(이 특이사항이면 가중치 x5) minT/maxT(시각) maxHub/minDestKm/flag/chainOnly
 // choice.need: { mental: n } 멘탈이 n 미만이면 잠김 / { flag: 'x' } 아이템 필요
 // outcome.fx: money hp rating time warn mental (time은 흘러간 분)
@@ -164,7 +394,7 @@ const EVENTS = [
         { p: 0.1, text: '보도블록 턱에서 휘청. 무릎이 아프다.', fx: { money: -4000, time: 15, hp: -15 } } ] },
       { label: '정중히 취소 요청 (출발지 변경 사유)', outcomes: [{ p: 1, text: '정상 사유라 경고는 없다. 시간만 날렸다.', fx: { cancel: true, time: 5, mental: -5 } }] },
     ] },
-  { id: 'wheel_rent', no: 7, phase: 'street', weight: 2, cond: { maxT: 300 }, title: '장비 업그레이드 상점',
+  { id: 'wheel_rent', no: 7, phase: 'street', weight: 2, cond: { maxT: 300, noGear: 'kick' }, title: '장비 업그레이드 상점',
     text: '단톡방에 "전동휠 오늘 하루 빌려 드림, 3만 원"이라는 글이 올라왔다. 마음이 흔들린다.',
     choices: [
       { label: '빌린다 (오늘 이동 빨라짐)', outcomes: [{ p: 1, text: '전동휠 획득! 복귀·이동이 확 빨라진다. 대신 버스는 못 탄다.', fx: { money: -30000, flag: 'wheel', mental: 10 } }] },
@@ -391,25 +621,173 @@ const EVENTS = [
         { p: 0.7, text: '좋아요 폭발. 단톡방 스타 등극.', fx: { mental: 15, time: 5 } },
         { p: 0.3, text: '방장 경고 먹었다. 머쓱.', fx: { mental: -15, time: 5 } } ] },
     ] },
+  // ---- 2차 추가 카드(31~40): 희귀 손님, 할증 속보, 위로 카드 ----
+  { id: 'legend_chairman', no: 31, rare: true, phase: 'ride', weight: 0.3, cond: { minDestKm: 10 }, title: '전설의 손님: 회장님',
+    text: '뒷좌석 손님이 통화로 "그 건물은 그냥 사"라고 하고 끊는다. 그러고는 묻는다. "기사 양반, 이 일 하면서 뭐가 제일 힘들어요?"',
+    choices: [
+      { label: '"솔직히 복귀가 제일 힘듭니다"', outcomes: [
+        { p: 0.7, text: '"그렇지, 돌아오는 게 일이지." 복귀비 하라며 봉투를 건넨다. 20만 원.', fx: { money: 200000, mental: 25, rating: 0.2 } },
+        { p: 0.3, text: '"나도 젊을 땐 걸어 다녔어." 20분짜리 훈화가 시작됐다.', fx: { time: 20, mental: -10 } } ] },
+      { label: '"힘든 거 없습니다, 편히 모시겠습니다"', outcomes: [{ p: 1, text: '"프로네." 내리면서 5만 원을 쥐여 준다.', fx: { money: 50000, rating: 0.3, mental: 10 } }] },
+      { label: '"혹시 좋은 종목 하나만…"', outcomes: [
+        { p: 0.5, text: '"적금 들어요." 뼈 맞았다. 그래도 웃었다.', fx: { mental: 10 } },
+        { p: 0.5, text: '뭔가 중얼거렸는데 깜빡이 소리에 묻혔다. 평생 궁금할 예정.', fx: { mental: -5 } } ] },
+    ] },
+  { id: 'lotto', no: 32, rare: true, phase: 'arrive', weight: 0.4, title: '팁 대신 복권 한 장',
+    text: '손님이 지갑을 뒤지다 말한다. "현금이 없네. 대신 이거 가져요. 토요일 추첨이에요." 자동 한 장이다.',
+    choices: [
+      { label: '감사히 받는다 (정산 때 추첨)', outcomes: [{ p: 1, text: '주머니 속 종이 한 장이 묘하게 든든하다.', fx: { flag: 'lotto', mental: 8 } }] },
+      { label: '"계좌이체도 됩니다"', outcomes: [{ p: 1, text: '5,000원 입금. 확실한 행복.', fx: { money: 5000 } }] },
+    ] },
+  { id: 'cat_guide', no: 33, rare: true, phase: 'street', weight: 0.5, cond: { minT: 300 }, title: '새벽 골목의 안내묘',
+    text: '콜도 사람도 없는 골목. 치즈색 고양이 한 마리가 앞장서더니 뒤를 돌아본다. 따라오라는 눈치다.',
+    choices: [
+      { label: '따라가 본다', outcomes: [
+        { p: 0.6, text: '모퉁이를 도니 24시간 국밥집. 기사 식당 가격이다. 살았다.', fx: { money: -7000, hp: 22, mental: 10, time: 20 } },
+        { p: 0.4, text: '막다른 골목이었다. 고양이는 담을 넘어 퇴근했다. 귀여웠으니 됐다.', fx: { time: 8, mental: 6 } } ] },
+      { label: '편의점에서 간식을 사 준다', outcomes: [{ p: 1, text: '오늘 밤 유일하게 별점 걱정 없는 손님.', fx: { money: -2000, mental: 20, time: 5 } }] },
+      { label: '갈 길 간다', outcomes: [{ p: 1, text: '등 뒤에서 "야옹" 소리가 서운하게 들렸다.', fx: {} }] },
+    ] },
+  { id: 'master', no: 34, rare: true, phase: 'street', weight: 0.4, cond: { maxT: 420 }, title: '20년 차 선배, 달빛 장인',
+    text: '편의점 앞에서 낯익은 조끼. 단톡방에서 전설로 통하는 20년 차 선배가 캔커피를 내민다. "신호 하나만 알려 줄까?"',
+    choices: [
+      { label: '비법을 청한다', outcomes: [{ p: 1, text: '"콜은 단가가 아니라 도착지를 보고 잡는 거야." 오늘 밤 눈이 트였다. 남은 콜 운임 +10%.', fx: { flag: 'masterTip', time: 10, mental: 10 } }] },
+      { label: '옛날 고생담을 들어 드린다', outcomes: [{ p: 1, text: '"그땐 지도책 들고 다녔어." 듣다 보니 내 고생이 작아졌다.', fx: { time: 15, mental: 22 } }] },
+      { label: '같이 인증샷을 찍는다', outcomes: [{ p: 1, text: '단톡방에 올리니 "성지순례 왔습니다" 댓글이 달린다.', fx: { time: 3, mental: 12 } }] },
+    ] },
+  { id: 'surge_alert', no: 35, phase: 'street', weight: 2, cond: { maxT: 420, minT: 60 }, title: '단톡방 속보: 회식 끝났다',
+    text: '단톡방이 갑자기 시끄럽다. "옆 동네 대형 회식 방금 끝남. 콜 쏟아지는 중. 단가 미쳤음."',
+    choices: [
+      { label: '기사 넷이 택시를 합승해 달려간다', outcomes: [{ p: 1, text: '넷이 나눠 낸 택시비 6,000원. 도착하니 화면이 콜로 빨갛다.', fx: { money: -6000, time: 18, surgeGo: true } }] },
+      { label: '여기서 버틴다', outcomes: [
+        { p: 0.5, text: '다들 몰려간 덕에 이 동네 콜이 내 차지가 됐다.', fx: { mental: 6 } },
+        { p: 0.5, text: '단톡방엔 수익 인증이 올라온다. 배가 아프다.', fx: { mental: -8 } } ] },
+      { label: '"낚시겠지" 하고 넘긴다', outcomes: [{ p: 1, text: '진짜였는지는 끝내 모른다.', fx: {} }] },
+    ] },
+  { id: 'pocha', no: 36, phase: 'street', weight: 1.5, cond: { minT: 240 }, title: '포장마차 우동 한 그릇',
+    text: '김이 오르는 포장마차. 사장님이 조끼를 알아보고 손짓한다. "기사님들은 곱빼기로 드려요."',
+    choices: [
+      { label: '한 그릇 먹고 간다', outcomes: [{ p: 1, text: '국물이 식도를 지나며 오늘 들은 말들을 씻어 낸다.', fx: { money: -5000, hp: 18, mental: 8, time: 15 } }] },
+      { label: '국물만 한 컵 얻어 마신다', outcomes: [{ p: 1, text: '"국물은 서비스." 세상은 아직 따뜻하다.', fx: { hp: 6, mental: 5, time: 5 } }] },
+      { label: '콜이 먼저다, 지나친다', outcomes: [{ p: 1, text: '냄새가 100m를 따라왔다.', fx: { mental: -3 } }] },
+    ] },
+  { id: 'airport', no: 37, rare: true, phase: 'street', weight: 0.3, cond: { maxT: 300 }, title: '역대급 콜: 공항 왕복',
+    text: '화면에 처음 보는 금액이 떴다. "공항 가서 손님 태우고 다시 시내로, 왕복 12만 원." 2시간 반은 걸린다. 3초 안에 눌러야 한다.',
+    choices: [
+      { label: '누른다', outcomes: [
+        { p: 0.7, text: '밤 고속도로는 조용했다. 실수령 96,000원. 오늘 밥값은 했다.', fx: { money: 96000, time: 150, hp: -22, mental: 10 } },
+        { p: 0.3, text: '비행기가 연착했다. 대기료 2만 원이 붙었지만 밤이 통째로 갔다.', fx: { money: 116000, time: 215, hp: -28, mental: -8 } } ] },
+      { label: '너무 길다, 보낸다', outcomes: [{ p: 1, text: '놓친 고기가 제일 크다. 3초 뒤 다른 기사가 가져갔다.', fx: { mental: -4 } }] },
+    ] },
+  { id: 'dog', no: 38, phase: 'ride', weight: 1.5, title: '조수석의 선임 탑승자',
+    text: '손님이 뒷좌석에 눕자 조수석에 있던 강아지가 내 무릎으로 넘어온다. 비킬 생각이 없다. 꼬리가 기어봉을 친다.',
+    choices: [
+      { label: '손님 품으로 정중히 모셔다 드린다', outcomes: [{ p: 1, text: '안전 운행이 먼저. 강아지는 뒷좌석에서 나를 노려본다.', fx: { time: 3, mental: 5 } }] },
+      { label: '주머니의 간식으로 뒷좌석 유인', outcomes: [{ p: 1, text: '협상 타결. 손님이 "기사님 뭘 좀 아시네" 한다.', fx: { money: -2000, rating: 0.2, mental: 12 } }] },
+      { label: '잠깐 세우고 케이지를 찾는다', outcomes: [
+        { p: 0.6, text: '트렁크에 케이지가 있었다. 모두가 편안해졌다.', fx: { time: 8, rating: 0.1, mental: 8 } },
+        { p: 0.4, text: '케이지는 없고 시간만 갔다. 결국 손님을 깨웠다.', fx: { time: 12, rating: -0.1 } } ] },
+    ] },
+  { id: 'review', no: 39, phase: 'street', weight: 1.5, cond: { minCalls: 2 }, title: '별 다섯 개와 한 줄',
+    text: '알림이 울린다. 아까 손님의 후기다. "기사님 덕분에 편하게 잘 왔습니다. 운전 정말 부드러우세요."',
+    choices: [
+      { label: '캡처해서 간직한다', outcomes: [{ p: 1, text: '힘든 날 꺼내 볼 사진첩에 한 장 추가.', fx: { mental: 15, rating: 0.1 } }] },
+      { label: '단톡방에 자랑한다', outcomes: [
+        { p: 0.7, text: '"부럽다" "나도 받고 싶다" 훈훈한 밤.', fx: { mental: 20, rating: 0.1, time: 3 } },
+        { p: 0.3, text: '"자랑은 정산 인증으로 하세요"라는 답이 달렸다. 머쓱.', fx: { mental: 5, rating: 0.1, time: 3 } } ] },
+    ] },
+  { id: 'siren', no: 40, rare: true, phase: 'ride', weight: 0.4, title: '새벽의 길 터 주기',
+    text: '룸미러에 구급차 불빛이 가득 찬다. 편도 2차로, 앞은 신호 대기 줄이다.',
+    choices: [
+      { label: '침착하게 갓길로 붙어 길을 연다', outcomes: [{ p: 1, text: '앞차들도 따라 갈라졌다. 깨어 있던 손님이 조용히 박수를 쳤다.', fx: { rating: 0.2, mental: 12, time: 2 } }] },
+      { label: '비상등 켜고 앞차들에 신호를 보낸다', outcomes: [
+        { p: 0.7, text: '줄 전체가 움직였다. 오늘 한 일 중 제일 잘한 일.', fx: { rating: 0.2, mental: 18, time: 3 } },
+        { p: 0.3, text: '앞차가 눈치를 못 챘다. 그래도 구급차는 무사히 지나갔다.', fx: { mental: 4, time: 4 } } ] },
+    ] },
 ];
 
 // 엔딩 칭호. 정산 요약(summary) 값에 대한 조건을 모두 만족하면 획득. 위에서부터 최대 3개
 const TITLES = [
   { id: 'suspended', name: '내일은 강제 휴무', desc: '경고 3회로 배차 정지. 부엉이 상황실이 나를 기억한다.', when: [['ending', '==', 'suspend']] },
-  { id: 'last_call_god', name: '막콜의 신', desc: '새벽 막콜로 집 앞까지. 퇴근길이 곧 출근길(돈 버는 길).', when: [['lastCallHome', '==', true], ['ending', '==', 'normal']] },
-  { id: 'first_train', name: '첫차 동지', desc: '첫차의 첫 승객들과 눈인사를 나눴다.', when: [['homeBy', '==', 'firstTrain']] },
-  { id: 'boss', name: '오늘의 사장님', desc: '목표 순수익 달성.', when: [['net', '>=', 150000]] },
-  { id: 'star', name: '별점 장인', desc: '평점 4.8 이상. 손님들이 내 이름을 기억한다(앱이 기억한다).', when: [['rating', '>=', 4.8]] },
   { id: 'collapse', name: '체력 방전', desc: '몸이 먼저 퇴근했다.', when: [['ending', '==', 'collapse']] },
   { id: 'meltdown', name: '멘탈 셧다운', desc: '오늘은 사람이 너무 많았다.', when: [['ending', '==', 'mental']] },
+  { id: 'lotto', name: '토요일의 주인공', desc: '팁으로 받은 복권이 당첨됐다.', when: [['lottoWin', '==', true]] },
+  { id: 'last_call_god', name: '막콜의 신', desc: '새벽 막콜로 집 앞까지. 퇴근길이 곧 돈 버는 길.', when: [['lastCallHome', '==', true], ['ending', '==', 'normal']] },
+  { id: 'boss', name: '오늘의 사장님', desc: '오늘 밤 목표 순수익 달성.', when: [['goalHit', '==', true]] },
+  { id: 'combo_king', name: '연속 콜 장인', desc: '4연속 콜. 손가락이 콜을 부른다.', when: [['maxCombo', '>=', 4]] },
+  { id: 'legend', name: '전설 목격자', desc: '희귀 이벤트를 만났다. 단톡방에 풀 썰이 생겼다.', when: [['rareSeen', '>=', 1]] },
+  { id: 'remote', name: '오지 탐험가', desc: '지도 끝 단지까지 다녀왔다.', when: [['remoteCalls', '>=', 1], ['ending', '==', 'normal']] },
+  { id: 'first_train', name: '첫차 동지', desc: '첫차의 첫 승객들과 눈인사를 나눴다.', when: [['homeBy', '==', 'firstTrain']] },
+  { id: 'star', name: '별점 장인', desc: '평점 4.8 이상. 앱이 내 이름을 기억한다.', when: [['rating', '>=', 4.8]] },
   { id: 'deficit', name: '적자 출근러', desc: '일했는데 돈이 줄었다. 이것도 경험.', when: [['net', '<', 0]] },
-  { id: 'idle_marathon', name: '공차 마라토너', desc: '손님 없이 이동한 시간이 운행보다 길었다.', when: [['idleRatio', '>=', 0.6]] },
+  { id: 'idle_marathon', name: '공차 마라토너', desc: '손님 없이 이동한 시간이 운행보다 한참 길었다.', when: [['idleRatio', '>=', 0.65]] },
   { id: 'walker', name: '뚜벅이 철인', desc: '오늘 걸은 거리 8km 이상.', when: [['walkedKm', '>=', 8]] },
   { id: 'taxi_donor', name: '택시 업계 후원자', desc: '이동비로 4만 원 넘게 썼다.', when: [['moveSpent', '>=', 40000]] },
   { id: 'radish', name: '무 부자', desc: '오늘의 진짜 수익은 무 한 개.', when: [['radish', '==', true]] },
-  { id: 'iron_mind', name: '멘탈 금강석', desc: '콜 5건 넘게 뛰고도 멘탈 80 이상.', when: [['mental', '>=', 80], ['calls', '>=', 5]] },
+  { id: 'iron_mind', name: '멘탈 금강석', desc: '콜 5건 넘게 뛰고도 멘탈 70 이상.', when: [['mental', '>=', 70], ['calls', '>=', 5]] },
   { id: 'early_bird', name: '칼퇴의 정석', desc: '새벽 1시 전에 집에 도착.', when: [['homeT', '<=', 300], ['ending', '==', 'normal']] },
   { id: 'survivor', name: '오늘도 무사 귀가', desc: '그거면 됐다.', when: [] },
+];
+
+// 기사 등급. xp: 누적 경험치 기준. needGear: 이 장비까지 있어야 승급(마지막 단계)
+// fx: 등급 패시브(엔진이 읽는 키) gwigaBonus ratingStart comboMul extraCall
+const RANKS = [
+  { id: 'r1', name: '뚜벅이 신입',  xp: 0,    perk: '두 다리와 앱 하나', fx: {} },
+  { id: 'r2', name: '동네 기사',    xp: 260,  perk: '귀가콜 성공률 +15% · 상점에 접이식 킥보드 입고', fx: { gwigaBonus: 0.15 } },
+  { id: 'r3', name: '심야 프로',    xp: 560,  perk: '시작 평점 4.6 · 상점에 단골 명함첩 입고', fx: { gwigaBonus: 0.15, ratingStart: 0.1 } },
+  { id: 'r4', name: '에이스 기사',  xp: 900,  perk: '연속 콜 보너스 1.5배 · 상점에 상황실 인맥 입고', fx: { gwigaBonus: 0.15, ratingStart: 0.1, comboMul: 1.5 } },
+  { id: 'r5', name: '콜의 달인',    xp: 1300, perk: '우선 배차(콜이 더 자주 뜸) · 상점에 전용 앞차 입고', fx: { gwigaBonus: 0.15, ratingStart: 0.2, comboMul: 1.5, extraCall: 0.35 } },
+  { id: 'r6', name: '2인1조 팀장',  xp: 1750, perk: '시작 평점 4.8 · 상점에 사무실 보증금 등장', fx: { gwigaBonus: 0.2, ratingStart: 0.3, comboMul: 1.5, extraCall: 0.35 } },
+  { id: 'r7', name: '업체 사장',    xp: 1750, needGear: 'office', perk: '내 업체 수수료 8% · 1차 엔딩', fx: { gwigaBonus: 0.2, ratingStart: 0.3, comboMul: 2, extraCall: 0.5 } },
+];
+
+// 장비·인맥 상점. cost: 통장에서 차감, rank: 필요한 등급 번호(1부터). 효과는 엔진이 id로 읽는다
+const GEAR = [
+  { id: 'battery', name: '보조배터리',       cost: 30000,   rank: 1, short: '대기 시간 단축, 대기 중 멘탈 유지', desc: '폰이 꺼지면 콜도 꺼진다. 새로고침 대기가 8~10분으로 줄고 멘탈이 안 깎인다.' },
+  { id: 'hotpack', name: '방한 세트',         cost: 40000,   rank: 1, short: '심야 체력 소모 완화', desc: '핫팩·귀마개·기모 장갑. 밤샘 피로가 30% 느리게 쌓이고 걷는 체력 소모가 준다.' },
+  { id: 'bodycam', name: '바디캠',            cost: 60000,   rank: 1, short: '분쟁 방어, 졸음 신고 평점 보호', desc: '억울한 긁힘 분쟁을 영상으로 끝낸다. 매 판 처음부터 장착.' },
+  { id: 'kick',    name: '접이식 전동킥보드', cost: 120000,  rank: 2, short: '손님까지 3배 빠름, 12km 이내 무료 복귀', desc: '뚜벅이 졸업. 접으면 버스·셔틀도 탈 수 있다.' },
+  { id: 'regular', name: '단골 명함첩',       cost: 100000,  rank: 3, short: '하룻밤 1회 단골 콜(운임 +30%, 사고 없음)', desc: '"기사님 오늘도 부탁해요." 믿고 부르는 손님이 생겼다.' },
+  { id: 'insider', name: '상황실 인맥',       cost: 150000,  rank: 4, short: '하룻밤 1회 경고 무마', desc: '부엉이 상황실에 아는 번호가 생겼다. 억울한 경고 한 번은 조용히 사라진다.' },
+  { id: 'car',     name: '전용 앞차',         cost: 250000,  rank: 5, short: '복귀 무료·최속(유류비 하룻밤 12,000원)', desc: '2인1조의 완성. 어디에 내려도 앞차가 데리러 온다.' },
+  { id: 'office',  name: '사무실 보증금',     cost: 1000000, rank: 6, short: '업체 개업: 수수료 20% → 8%', desc: '간판을 단다. 이제 수수료를 내는 쪽이 아니다.' },
+];
+const CAR_FUEL = 12000;
+
+// 오늘의 미션. 하룻밤에 3개가 뽑힌다. when: 정산 요약 조건(TITLES와 같은 형식). minRank: 이 등급부터 등장
+const MISSIONS = [
+  { id: 'calls4',  text: '콜 4건 완료',             when: [['calls', '>=', 4]] },
+  { id: 'calls6',  text: '콜 6건 완료',             when: [['calls', '>=', 6]], minRank: 2 },
+  { id: 'net70',   text: '순수익 7만 원 이상',      when: [['net', '>=', 70000]] },
+  { id: 'net130',  text: '순수익 13만 원 이상',     when: [['net', '>=', 130000]], minRank: 3 },
+  { id: 'rating',  text: '평점 4.6 이상으로 퇴근',  when: [['rating', '>=', 4.6], ['calls', '>=', 3]] },
+  { id: 'notaxi',  text: '택시 없이 콜 3건',        when: [['taxiCount', '==', 0], ['calls', '>=', 3]] },
+  { id: 'combo3',  text: '3연속 콜 달성',           when: [['maxCombo', '>=', 3]] },
+  { id: 'late',    text: '새벽 2시 이후 콜 1건',    when: [['lateCalls', '>=', 1]] },
+  { id: 'clean',   text: '경고 0으로 콜 4건',       when: [['warn', '==', 0], ['calls', '>=', 4]] },
+  { id: 'remote',  text: '오지 장거리 콜 1건',      when: [['remoteCalls', '>=', 1]] },
+  { id: 'surge',   text: '할증 콜 1건',             when: [['surgeCalls', '>=', 1]] },
+  { id: 'newcard', text: '새 이벤트 카드 2장 발견', when: [['newCards', '>=', 2]] },
+  { id: 'early',   text: '첫차 전에 집 도착(콜 3건 이상)', when: [['homeT', '<', 550], ['calls', '>=', 3], ['ending', '==', 'normal']] },
+  { id: 'thrift',  text: '이동비 1만 원 이하로 콜 3건', when: [['moveSpent', '<=', 10000], ['calls', '>=', 3]] },
+];
+
+// 결과 카드 한 줄 요약. 조건이 맞는 것 중 위에서 3개 안에서 무작위. {hourly} {calls} {idle} {move} 치환
+const ONELINERS = [
+  { when: [['ending', '==', 'suspend']], text: '상황실이 내 이름을 외웠다. 좋은 쪽은 아니다.' },
+  { when: [['ending', '==', 'collapse']], text: '콜은 남았는데 다리가 먼저 영업을 종료했다.' },
+  { when: [['ending', '==', 'mental']], text: '오늘은 사람 말을 평생 치만큼 들었다.' },
+  { when: [['lottoWin', '==', true]], text: '오늘 최고 단가 손님은 종이 한 장이었다.' },
+  { when: [['net', '<', 0]], text: '출근했더니 돈이 줄었다. 이것은 근무인가 기부인가.' },
+  { when: [['moveSpent', '>=', 40000]], text: '번 돈의 상당 부분이 택시 기사님께 재분배됐다. ({move})' },
+  { when: [['lastCallHome', '==', true]], text: '막콜이 집 앞에 내려 줬다. 오늘은 내가 손님이다.' },
+  { when: [['homeBy', '==', 'firstTrain']], text: '첫차 창밖으로 해가 떴다. 퇴근인데 남들은 출근 중.' },
+  { when: [['idleRatio', '>=', 0.65]], text: '운전보다 걷기와 기다리기를 더 많이 한 운전 노동자. (공차 {idle}%)' },
+  { when: [['goalHit', '==', true], ['hourly', '>=', 20000]], text: '시급 {hourly}. 오늘만큼은 콜이 나를 골랐다.' },
+  { when: [['goalHit', '==', true]], text: '목표 달성. 시급으로는 {hourly}, 뿌듯함은 별도.' },
+  { when: [['calls', '<=', 1]], text: '콜 {calls}건. 오늘은 밤 산책에 가까웠다.' },
+  { when: [['hourly', '<', 10000]], text: '시급 {hourly}. 편의점 야간 알바와 접전 끝 석패.' },
+  { when: [], text: '콜 {calls}건, 시급 {hourly}. 내일도 20시에 출근한다.' },
 ];
 </script>
 
@@ -458,31 +836,118 @@ function nearestHub(from) {
   return best;
 }
 function taxiCost(km, t) {
-  const night = (t >= 180 && t < 360) ? 1.4 : (t >= 120 && t < 480) ? 1.2 : 1.0; // 23~02시 1.4, 22~04시 1.2
-  return round100((4800 + km * 1000) * night);
+  const night = (t >= 180 && t < 360) ? 1.3 : (t >= 120 && t < 480) ? 1.15 : 1.0; // 23~02시 1.3, 22~04시 1.15
+  return round100((4000 + km * 900) * night);
+}
+function testWhen(obj, when) {
+  return when.every(([k, op, v]) => {
+    const x = obj[k];
+    return op === '==' ? x === v : op === '>=' ? x >= v : op === '<=' ? x <= v : op === '<' ? x < v : op === '>' ? x > v : false;
+  });
 }
 
-// --- 상태 ---
-function newGame(seed) {
+// ===================== 메타 진행(회차를 넘어 남는 것). 저장은 UI가 localStorage로 =====================
+function newMeta() {
+  return { v: 2, runs: 0, xp: 0, bank: 0, best: 0, total: 0, fails: 0, gear: [], seen: {}, titles: {}, history: [] };
+}
+function rankIndex(meta) {
+  let r = 0;
+  for (let i = 0; i < RANKS.length; i++) {
+    const R = RANKS[i];
+    if (meta.xp >= R.xp && (!R.needGear || meta.gear.includes(R.needGear))) r = i; else break;
+  }
+  return r;
+}
+// 다음 등급까지 진행률. 마지막 단계(업체 사장)는 장비 구매로만 오른다
+function rankProgress(meta) {
+  const idx = rankIndex(meta), cur = RANKS[idx], next = RANKS[idx + 1] || null;
+  if (!next) return { idx, cur, next: null, pct: 1, need: 0 };
+  if (next.needGear) return { idx, cur, next, pct: Math.min(1, meta.bank / GEAR.find(g => g.id === next.needGear).cost), need: 0, byGear: next.needGear };
+  const span = next.xp - cur.xp;
+  return { idx, cur, next, pct: clamp((meta.xp - cur.xp) / span, 0, 1), need: Math.max(0, next.xp - meta.xp) };
+}
+function gearState(meta, g) {
+  if (meta.gear.includes(g.id)) return 'owned';
+  if (rankIndex(meta) + 1 < g.rank) return 'locked';
+  return meta.bank >= g.cost ? 'ok' : 'poor';
+}
+function buyGear(meta, id) {
+  const g = GEAR.find(x => x.id === id);
+  if (!g || gearState(meta, g) !== 'ok') return false;
+  meta.bank -= g.cost; meta.gear.push(id);
+  return true;
+}
+// 다음에 노릴 장비(로비의 "다음 해금" 표시용): 살 수 있는 등급의 미보유 장비 중 가장 싼 것, 없으면 다음 등급 장비
+function nextGear(meta) {
+  const rest = GEAR.filter(g => !meta.gear.includes(g.id));
+  const open = rest.filter(g => gearState(meta, g) !== 'locked').sort((a, b) => a.cost - b.cost);
+  return open[0] || rest.sort((a, b) => a.rank - b.rank)[0] || null;
+}
+function dexCount(meta) { return EVENTS.filter(e => meta.seen[e.id]).length; }
+// 한 판 정산을 메타에 반영하고, 결과 화면이 보여 줄 변화(승급·새 카드 등)를 돌려준다
+function applyRun(meta, m) {
+  const before = rankIndex(meta), bankBefore = meta.bank, xpBefore = meta.xp;
+  meta.runs += 1;
+  meta.xp += m.xp.total;
+  meta.bank = Math.max(0, meta.bank + m.net);
+  meta.total += m.net;
+  if (m.net > meta.best) meta.best = m.net;
+  if (m.ending !== 'normal') meta.fails += 1;
+  const newCards = [];
+  for (const id of m.events) { if (!meta.seen[id]) newCards.push(id); meta.seen[id] = (meta.seen[id] || 0) + 1; }
+  for (const t of m.titles) meta.titles[t.id] = (meta.titles[t.id] || 0) + 1;
+  meta.history.unshift({ n: meta.runs, net: m.net, grade: m.grade, ending: m.ending, calls: m.calls, title: m.titles[0] ? m.titles[0].name : '' });
+  meta.history = meta.history.slice(0, 10);
+  const after = rankIndex(meta);
+  return { before, after, rankUp: after > before, xpBefore, bankBefore, newCards,
+    newGear: GEAR.filter(g => g.rank > before + 1 && g.rank <= after + 1).map(g => g.id) };
+}
+
+// ===================== 한 판 =====================
+function newGame(seed, meta) {
+  meta = meta || newMeta();
+  const rk = rankIndex(meta), R = RANKS[rk];
+  const gear = {}; for (const g of meta.gear) gear[g] = true;
   const s = {
     seed: seed >>> 0, rng: seed >>> 0, t: 0, money: 0, hp: GAME.start.hp, mental: GAME.start.mental,
-    rating: GAME.start.rating, warn: 0, loc: null, home: null, flags: {}, used: {},
+    rating: Math.min(5, GAME.start.rating + (R.fx.ratingStart || 0)), warn: 0, loc: null, home: null, flags: {}, used: {},
+    rank: rk, rfx: R.fx, gear, run: meta.runs + 1, goal: GAME.goals[Math.min(rk, GAME.goals.length - 1)],
+    commission: rk >= 6 ? GAME.ownerCommission : GAME.commission,
+    seenBefore: Object.assign({}, meta.seen), events: [], missions: [],
     calls: 0, gross: 0, fees: 0, moveSpent: 0, driveMin: 0, idleMin: 0, walkedKm: 0, rests: 0,
-    gwigaUsed: false, weather: null, pendingCalls: [], board: [], trip: null, flash: null,
+    combo: 0, maxCombo: 0, comboEarned: 0, taxiCount: 0, lateCalls: 0, remoteCalls: 0, surgeCalls: 0, rareSeen: 0,
+    surge: null, gwigaUsed: false, regularUsed: false, insiderUsed: false,
+    weather: null, pendingCalls: [], board: [], trip: null, flash: null,
     lastCallHome: false, choices: 0, ending: null, summary: null, log: [], screen: null, after: null,
   };
   s.home = pick(s, HOME_CANDIDATES);
   s.loc = pick(s, ['gangnam', 'hongdae', 'jongno', 'kondae']);
   s.money -= GAME.dailyFee;
+  if (gear.car) { s.money -= CAR_FUEL; s.flags.team = true; }
+  if (gear.bodycam) s.flags.bodycam = true;
+  // 오늘의 미션 3개
+  const pool = MISSIONS.filter(m => (m.minRank || 1) <= rk + 1);
+  while (s.missions.length < GAME.missionCount && pool.length) s.missions.push(pool.splice(Math.floor(rnd(s) * pool.length), 1)[0].id);
   s.screen = {
-    kind: 'intro', title: GAME.title,
-    text: `오늘 밤 근무: 20:00 ~ 05:30\n출근지: ${region(s.loc).name} · 우리 집: ${region(s.home).name}\n목표 순수익: ${won(GAME.goal)}\n\n콜을 골라 운행하고, 복귀 수단을 고르고, 언제 퇴근할지 정하세요. 경고 3번이면 배차 정지, 체력이나 멘탈이 0이면 강제 퇴근입니다.\n\n출근 준비: 프로그램 사용료·보험료(일할) ${won(GAME.dailyFee)}`,
+    kind: 'intro', title: `${s.run}번째 밤`,
+    text: `출근지 ${region(s.loc).name} · 우리 집 ${region(s.home).name}\n근무 20:00 ~ 05:30 · 오늘 목표 ${won(s.goal)}\n\n경고 3번이면 배차 정지, 체력이나 멘탈이 0이면 그대로 실려 갑니다. 밤이 깊을수록 몸이 먼저 지칩니다.\n\n출근 준비: 프로그램 사용료·보험료 ${won(GAME.dailyFee)}${gear.car ? ' · 앞차 유류비 ' + won(CAR_FUEL) : ''}`,
     options: [{ label: '출근한다', act: { t: 'start' }, primary: true }],
   };
   return s;
 }
 
 function log(s, msg) { s.log.push(fmtT(s.t) + ' ' + msg); }
+function addFlash(s, text, fx) {
+  if (!s.flash) s.flash = { text, fx: fx || '' };
+  else { s.flash.text += '\n' + text; if (fx) s.flash.fx += (s.flash.fx ? ' · ' : '') + fx; }
+}
+// 경고 추가. 상황실 인맥이 있으면 하룻밤 한 번 무마
+function addWarn(s, n) {
+  if (s.gear.insider && !s.insiderUsed) { s.insiderUsed = true; n -= 1; if (n <= 0) return '상황실 인맥이 경고를 지워 줬다'; }
+  s.warn += n; return `경고 +${n}`;
+}
+function resetCombo(s) { s.combo = 0; }
+function surgeOn(s, id) { return !!(s.surge && s.surge.region === id && s.t < s.surge.until); }
 
 // 효과 적용. idle=true면 흐른 시간을 공차 시간으로 계산
 function applyFx(s, fx, idle = true) {
@@ -491,13 +956,19 @@ function applyFx(s, fx, idle = true) {
   if (fx.hp) { s.hp = clamp(s.hp + fx.hp, 0, 100); parts.push(`체력 ${fx.hp > 0 ? '+' : ''}${fx.hp}`); }
   if (fx.mental) { s.mental = clamp(s.mental + fx.mental, 0, 100); parts.push(`멘탈 ${fx.mental > 0 ? '+' : ''}${fx.mental}`); }
   if (fx.rating) { s.rating = clamp(Math.round((s.rating + fx.rating) * 100) / 100, 1, 5); parts.push(`평점 ${fx.rating > 0 ? '+' : ''}${fx.rating}`); }
-  if (fx.warn) { s.warn += fx.warn; parts.push(`경고 +${fx.warn}`); }
+  if (fx.warn) parts.push(addWarn(s, fx.warn));
   if (fx.time) { s.t += fx.time; if (idle) s.idleMin += Math.max(0, fx.time); else s.driveMin += fx.time; parts.push(`${fx.time > 0 ? fx.time + '분 소요' : -fx.time + '분 절약'}`); }
   if (fx.walkKm) s.walkedKm += fx.walkKm;
   if (fx.waitUntil && s.t < fx.waitUntil) { const d = fx.waitUntil - s.t; s.idleMin += d; s.t = fx.waitUntil; parts.push(`${fmtT(s.t)}까지 대기`); }
   if (fx.flag) { s.flags[fx.flag] = true; }
   if (fx.weather) { s.weather = fx.weather; }
   if (fx.moveHub) { const h = nearestHub(s.loc); if (h && region(s.loc).hub < 2) { s.loc = h; parts.push(`${region(h).name}(으)로 이동`); } }
+  if (fx.surgeGo) {
+    const hubs = REGIONS.filter(r => r.hub >= 2 && r.id !== s.loc);
+    const h = hubs.sort((a, b) => roadKm(s.loc, a.id) - roadKm(s.loc, b.id))[Math.floor(rnd(s) * 2)];
+    s.loc = h.id; s.surge = { region: h.id, until: s.t + GAME.surgeMin, mul: GAME.surgeMul };
+    parts.push(`${h.name} 할증 x${GAME.surgeMul}`);
+  }
   if (fx.homeCall) { s.pendingCalls.push(makeHomeCall(s, fx.homeCall)); }
   if (s.trip) {
     if (fx.fareAdd) { s.trip.call.fare += fx.fareAdd; parts.push(`운임 +${won(fx.fareAdd)}`); }
@@ -508,24 +979,28 @@ function applyFx(s, fx, idle = true) {
 }
 
 // --- 콜 생성 ---
-function fareFor(s, km) {
+function fareFor(s, from, to, km) {
   let f = 13000 + km * 900;
   if (s.t >= 180 && s.t < 420) f *= 1.15;     // 23~03시 심야 단가
   if (s.weather === 'snow') f *= 1.4;
+  if (s.flags.masterTip) f *= 1.1;
+  if (surgeOn(s, from)) f *= s.surge.mul;
+  if (region(to).hub === 0) f *= GAME.remoteMul;
   f *= 0.9 + rnd(s) * 0.25;
   return Math.round(f / 1000) * 1000;
 }
 function makeCall(s, from, to, tags) {
   const km = roadKm(from, to);
-  let fare = fareFor(s, km);
+  let fare = fareFor(s, from, to, km);
   for (const tg of tags) { const d = CALL_TAGS.find(x => x.id === tg); fare = Math.round(fare * d.fareMul / 1000) * 1000 + d.fareAdd; }
   const homeKmNow = roadKm(from, s.home), homeKmAfter = roadKm(to, s.home);
   return { from, to, km, fare, tags, pickupKm: Math.round((0.3 + rnd(s) * 1.5) * 10) / 10,
-    homeward: to === s.home || homeKmAfter < homeKmNow * 0.5, special: null };
+    homeward: to === s.home || homeKmAfter < homeKmNow * 0.5, special: null,
+    remote: region(to).hub === 0, surge: surgeOn(s, from), safe: false };
 }
 function makeHomeCall(s, fare) {
   const c = makeCall(s, s.loc, s.home === s.loc ? nearestHub(s.loc) : s.home, []);
-  c.fare = fare; c.special = '막콜'; return c;
+  c.fare = fare; c.special = '막콜'; c.surge = false; return c;
 }
 function genCalls(s) {
   const r = region(s.loc);
@@ -536,12 +1011,14 @@ function genCalls(s) {
   if (s.t >= 450) n -= 1;                        // 03:30 이후 거의 없음
   if (s.rating >= 4.7 && rnd(s) < 0.3) n += 1;   // 평점 높으면 배차 우대
   if (s.rating < 3.5) n -= 1;
+  if (s.rfx.extraCall && rnd(s) < s.rfx.extraCall) n += 1;
+  if (surgeOn(s, s.loc)) n += 1;
   n = clamp(n, 0, 3);
   const calls = s.pendingCalls.splice(0);
   for (let i = 0; i < n; i++) {
     const to = pickWeighted(s, REGIONS.filter(x => x.id !== s.loc), x => {
       const km = roadKm(s.loc, x.id);
-      const w = x.hub === 0 ? 0.25 : x.hub === 1 ? 1.4 : 1.0;
+      const w = x.hub === 0 ? 0.3 : x.hub === 1 ? 1.4 : 1.0;
       return w * (km < 5 ? 0.5 : km > 45 ? 0.3 : 1);
     }).id;
     const tags = [];
@@ -552,55 +1029,82 @@ function genCalls(s) {
 }
 function driveMinutes(km) { return Math.round(8 + km * 1.4); }
 function netFare(s, fare) {
-  let f = fare * (1 - GAME.commission);
-  if (s.flags.team) f *= 0.7;
+  let f = fare * (1 - s.commission);
+  if (s.flags.team && !s.gear.car) f *= 0.7;   // 하루짜리 팀은 운임을 나눈다. 전용 앞차는 유류비만
   return round100(f);
 }
+function pickupMin(s, km) { return (s.flags.wheel || s.gear.kick) ? Math.round(km * 4) : Math.round(km * 13); }
 
 // --- 화면 만들기 ---
-// 자정 이후 시간이 흐를수록 체력·멘탈이 조금씩 깎인다(20분당 체력 -1, 01시 이후 30분당 멘탈 -1)
+// 밤이 깊을수록 시간이 흐르는 것만으로 체력·멘탈이 깎인다
 function tickFatigue(s) {
-  const from = Math.max(s.fatigueT || 240, 240);
+  const every = GAME.fatigueEvery * (s.gear.hotpack ? 1.3 : 1);
+  const from = Math.max(s.fatigueT || GAME.fatigueStart, GAME.fatigueStart);
   if (s.t > from) {
-    const hpLoss = Math.floor((s.t - from) / 20);
-    if (hpLoss > 0) { s.hp = clamp(s.hp - hpLoss, 0, 100); s.fatigueT = from + hpLoss * 20; }
+    const hpLoss = Math.floor((s.t - from) / every);
+    if (hpLoss > 0) { s.hp = clamp(s.hp - hpLoss, 0, 100); s.fatigueT = from + hpLoss * every; }
   }
-  const mf = Math.max(s.mentalT || 300, 300);
+  const mf = Math.max(s.mentalT || GAME.mentalStart, GAME.mentalStart);
   if (s.t > mf) {
-    const ml = Math.floor((s.t - mf) / 30);
-    if (ml > 0) { s.mental = clamp(s.mental - ml, 0, 100); s.mentalT = mf + ml * 30; }
+    const ml = Math.floor((s.t - mf) / GAME.mentalEvery);
+    if (ml > 0) { s.mental = clamp(s.mental - ml, 0, 100); s.mentalT = mf + ml * GAME.mentalEvery; }
   }
+}
+// 공통 종료 판정. 끝났으면 true
+function checkOver(s) {
+  tickFatigue(s);
+  if (s.warn >= GAME.maxWarn) { s.trip = null; endGame(s, 'suspend'); return true; }
+  if (s.hp <= 0) { s.trip = null; endGame(s, 'collapse', 'ambulance'); return true; }
+  if (s.mental <= 0) { s.trip = null; enterHome(s, 'mental'); return true; }
+  if (s.t >= GAME.shiftEnd) { s.trip = null; enterHome(s, 'normal', '05:30, 근무 시간이 끝났습니다.'); return true; }
+  return false;
+}
+// 싼 값과 시간을 함께 본 최적 이동 수단(분당 400원으로 환산)
+function bestMove(s, to, purpose) {
+  const mv = moveOptions(s, to, purpose).filter(o => o.mode !== 'walk' && o.mode !== 'firstTrain');
+  return mv.sort((a, b) => (a.cost + a.min * 400) - (b.cost + b.min * 400))[0] || null;
 }
 
 function enterBoard(s, regen = true) {
   s.after = null;
-  tickFatigue(s);
-  if (s.warn >= 3) return endGame(s, 'suspend');
-  if (s.hp <= 0) return enterHome(s, 'collapse');
-  if (s.mental <= 0) return enterHome(s, 'mental');
-  if (s.t >= GAME.shiftEnd) return enterHome(s, 'normal', '05:30, 근무 시간이 끝났습니다.');
+  if (checkOver(s)) return;
+  if (s.surge && s.t >= s.surge.until) s.surge = null;
+  if (regen && !s.surge && s.t >= 60 && s.t < 450 && rnd(s) < GAME.surgeChance) {
+    const hubs = REGIONS.filter(r => r.hub >= 2);
+    const here = region(s.loc);
+    const r = (here.hub >= 2 && rnd(s) < 0.4) ? here : pick(s, hubs);
+    s.surge = { region: r.id, until: s.t + GAME.surgeMin, mul: GAME.surgeMul };
+    addFlash(s, `달무리 알림: ${r.name} 일대 할증 발생! ${fmtT(s.surge.until)}까지 그곳 출발 콜 운임 x${GAME.surgeMul}`);
+  }
   if (regen) s.board = genCalls(s);
   const r = region(s.loc);
   const opts = s.board.map((c, i) => {
     const tags = c.tags.map(id => CALL_TAGS.find(x => x.id === id).label);
-    if (c.homeward) tags.push('귀가 방향');
-    if (c.special) tags.unshift(c.special);
     return {
+      grp: 'call', call: c, tagLabels: tags, net: netFare(s, c.fare), min: driveMinutes(c.km), walkMin: pickupMin(s, c.pickupKm),
       label: `${region(c.from).name} → ${region(c.to).name}  ${won(c.fare)}`,
-      sub: `${c.km}km · 운행 약 ${driveMinutes(c.km)}분 · 손님까지 도보 ${c.pickupKm}km\n실수령 ${won(netFare(s, c.fare))}(수수료 ${Math.round(GAME.commission * 100)}%${s.flags.team ? ', 팀 정산 30%' : ''})${tags.length ? ' · ' + tags.join(', ') : ''}`,
-      act: { t: 'call', i }, primary: c.special || c.homeward,
+      sub: `${c.km}km · 운행 약 ${driveMinutes(c.km)}분 · 실수령 ${won(netFare(s, c.fare))}`,
+      act: { t: 'call', i }, primary: !!(c.special || c.homeward),
     };
   });
+  const A = (o) => { o.grp = 'act'; opts.push(o); };
   if (!s.gwigaUsed && s.loc !== s.home) {
-    opts.push({ label: '귀가콜 한 장 쓰기 (하룻밤 1회)', sub: `집(${region(s.home).name}) 방향 콜을 노린다. ${s.flags.gwigaTip ? '꿀팁 덕에 성공률 90%' : '성공률 70%, 실패하면 장난콜'}`, act: { t: 'gwiga' } });
+    const p = Math.round(Math.min(0.95, (s.flags.gwigaTip ? 0.9 : 0.7) + (s.rfx.gwigaBonus || 0)) * 100);
+    A({ label: '귀가콜 한 장', sub: `집 방향 콜 노리기 · 성공 ${p}% · 하룻밤 1회`, act: { t: 'gwiga' }, icon: 'home' });
   }
-  opts.push({ label: '콜 새로고침하며 대기 (10~15분)', sub: '추위에 체력·멘탈 조금 감소', act: { t: 'wait' } });
-  opts.push({ label: '편의점에서 쉬기 (20분)', sub: '돈 -3,000 · 체력 +12 · 멘탈 +5', act: { t: 'rest' } });
-  opts.push({ label: '퇴근하기', sub: `집까지 ${roadKm(s.loc, s.home)}km`, act: { t: 'quit' } });
-  const hourNote = s.t < GAME.lastTrain ? `막차 ${fmtT(GAME.lastTrain)}` : s.t < GAME.firstTrain ? `첫차 ${fmtT(GAME.firstTrain)}` : '첫차 운행 중';
+  if (s.gear.regular && !s.regularUsed && r.hub >= 1) A({ label: '단골에게 전화', sub: '운임 +30% · 사고 없는 콜 · 하룻밤 1회', act: { t: 'regular' }, icon: 'star' });
+  if (s.surge && s.surge.region !== s.loc) {
+    const o = bestMove(s, s.surge.region, 'return');
+    if (o) A({ label: `할증 지역 ${region(s.surge.region).name}(으)로`, sub: `${o.label} · ${moveLabel(o)}`, act: { t: 'surgeMove', to: s.surge.region, mode: o.mode }, icon: 'bolt' });
+  }
+  A({ label: '새로고침 대기', sub: s.gear.battery ? '8~10분 · 체력 -1' : '10~15분 · 체력 -2 · 멘탈 -3', act: { t: 'wait' }, icon: 'wait' });
+  A({ label: '편의점 휴식', sub: `20분 · ${won(-GAME.restCost)} · 체력 +${GAME.restHp} · 연속 콜 끊김`, act: { t: 'rest' }, icon: 'rest' });
+  if (r.hub < 2) A({ label: '번화가로 복귀', sub: `${region(nearestHub(s.loc)).name}까지 ${roadKm(s.loc, nearestHub(s.loc))}km`, act: { t: 'toReturn' }, icon: 'move' });
+  A({ label: '퇴근하기', sub: `집까지 ${roadKm(s.loc, s.home)}km`, act: { t: 'quit' }, icon: 'quit' });
+  const hourNote = s.t < GAME.lastTrain ? `막차 ${fmtT(GAME.lastTrain)}` : s.t < GAME.firstTrain ? `막차 끊김 · 첫차 ${fmtT(GAME.firstTrain)}` : '첫차 운행 중';
   s.screen = {
     kind: 'board', title: `${r.name} 콜 목록`,
-    text: s.board.length ? `달무리 앱에 콜 ${s.board.length}개. (${hourNote})` : `콜이 없습니다. 화면만 하얗게 빛난다. (${hourNote})`,
+    text: s.board.length ? `달무리 앱에 콜 ${s.board.length}개 · ${hourNote}` : `콜이 없다. 화면만 하얗게 빛난다 · ${hourNote}`,
     options: opts,
   };
 }
@@ -621,12 +1125,15 @@ function eventOk(s, ev, phase) {
   if (c.maxHubDest != null && !(call && region(call.to).hub <= c.maxHubDest)) return false;
   if (c.minDestKm != null && !(call && call.km >= c.minDestKm)) return false;
   if (c.flag && !s.flags[c.flag]) return false;
+  if (c.noGear && s.gear[c.noGear]) return false;
+  if (c.minCalls != null && s.calls < c.minCalls) return false;
   return true;
 }
 // 단계별 이벤트 발생 확률
-const PHASE_CHANCE = { precall: 0.06, pickup: 0.3, ride: 0.4, arrive: 0.25, street: 0.25, wait: 0.35, start: 0.15 };
+const PHASE_CHANCE = { precall: 0.06, pickup: 0.3, ride: 0.4, arrive: 0.25, street: 0.28, wait: 0.35, start: 0.15 };
 function rollEvent(s, phase) {
   const call = s.trip ? s.trip.call : null;
+  if (call && call.safe) return null;            // 단골 콜은 사고가 없다
   // 특이사항 콜은 해당 카드가 반드시 나옴
   if (call) {
     const forced = EVENTS.find(ev => eventOk(s, ev, phase) && ev.cond && ev.cond.tag && call.tags.includes(ev.cond.tag));
@@ -639,12 +1146,14 @@ function rollEvent(s, phase) {
 }
 function showEvent(s, ev) {
   s.used[ev.id] = true;
+  s.events.push(ev.id);
+  if (ev.rare) s.rareSeen += 1;
   s.screen = {
-    kind: 'event', title: ev.title, eventId: ev.id, text: ev.text,
+    kind: 'event', title: ev.title, eventId: ev.id, no: ev.no, rare: !!ev.rare, isNew: !s.seenBefore[ev.id], text: ev.text,
     options: ev.choices.map((c, i) => {
       let disabled = false, why = '';
       if (c.need && c.need.mental != null && s.mental < c.need.mental) { disabled = true; why = `멘탈 ${c.need.mental} 이상 필요`; }
-      if (c.need && c.need.flag && !s.flags[c.need.flag]) { disabled = true; why = '아이템 필요'; }
+      if (c.need && c.need.flag && !s.flags[c.need.flag]) { disabled = true; why = c.need.flag === 'bodycam' ? '바디캠 필요(상점·꿀팁)' : '아이템 필요'; }
       return { label: c.label, sub: why, disabled, act: { t: 'choice', ev: ev.id, i } };
     }),
   };
@@ -653,17 +1162,17 @@ function showEvent(s, ev) {
 function runTrip(s) {
   const tr = s.trip;
   while (true) {
-    if (s.warn >= 3) { s.trip = null; return endGame(s, 'suspend'); }
-    if (tr.cancelled) { s.trip = null; log(s, '콜 취소'); return enterBoard(s, true); }
+    if (s.warn >= GAME.maxWarn) { s.trip = null; return endGame(s, 'suspend'); }
+    if (tr.cancelled) { s.trip = null; resetCombo(s); log(s, '콜 취소'); return enterBoard(s, true); }
     const c = tr.call;
     let ev = null;
     switch (tr.stage) {
       case 'precall': tr.stage = 'walk'; ev = rollEvent(s, 'precall'); break;
       case 'walk': {
         tr.stage = 'pickup';
-        const mins = s.flags.wheel ? Math.round(c.pickupKm * 4) : Math.round(c.pickupKm * 13);
+        const mins = pickupMin(s, c.pickupKm), ride = s.flags.wheel || s.gear.kick;
         s.t += mins; s.idleMin += mins;
-        if (!s.flags.wheel) { s.hp = clamp(s.hp - Math.round(c.pickupKm * 2), 0, 100); s.walkedKm += c.pickupKm; }
+        if (!ride) { s.hp = clamp(s.hp - Math.round(c.pickupKm * GAME.walkHpPerKm * (s.gear.hotpack ? 0.7 : 1)), 0, 100); s.walkedKm += c.pickupKm; }
         break;
       }
       case 'pickup': tr.stage = 'drive'; ev = rollEvent(s, 'pickup'); break;
@@ -671,12 +1180,14 @@ function runTrip(s) {
         tr.stage = 'ride';
         const mins = driveMinutes(c.km);
         s.t += mins; s.driveMin += mins;
-        const fatigue = (3 + c.km * 0.2 + (s.t > 300 ? 3 : 0)) * (s.weather === 'snow' ? 1.3 : 1);
+        const fatigue = (GAME.driveHpBase + c.km * GAME.driveHpPerKm + (s.t > 300 ? GAME.driveHpLate : 0)) * (s.weather === 'snow' ? 1.3 : 1);
         s.hp = clamp(s.hp - Math.round(fatigue), 0, 100);
-        if (s.hp < 25 && rnd(s) < 0.3) { // 졸음운전 신고
-          s.warn += 1; s.rating = clamp(Math.round((s.rating - 0.3) * 100) / 100, 1, 5);
-          s.flash = { text: '꾸벅. 깜빡 졸다가 급브레이크. 손님이 앱으로 신고했다.', fx: '경고 +1 · 평점 -0.3 (체력이 25 미만이면 졸음 위험)' };
-          log(s, '졸음 신고 경고 +1');
+        if (s.hp > 0 && s.hp < GAME.sleepyHp && rnd(s) < GAME.sleepyChance) { // 졸음운전 신고
+          const w = addWarn(s, 1);
+          const dr = s.flags.bodycam ? 0.1 : 0.3;
+          s.rating = clamp(Math.round((s.rating - dr) * 100) / 100, 1, 5);
+          addFlash(s, '꾸벅. 깜빡 졸다가 급브레이크. 손님이 앱으로 신고했다.', `${w} · 평점 -${dr}`);
+          log(s, '졸음 신고');
         }
         break;
       }
@@ -685,11 +1196,23 @@ function runTrip(s) {
         tr.stage = 'arrive';
         const net = netFare(s, c.fare);
         s.money += net; s.gross += c.fare; s.fees += c.fare - net; s.calls += 1;
+        s.combo += 1; s.maxCombo = Math.max(s.maxCombo, s.combo);
+        if (s.t > 360) s.lateCalls += 1;
+        if (c.remote) s.remoteCalls += 1;
+        if (c.surge) s.surgeCalls += 1;
         s.loc = c.to;
         s.lastCallHome = c.to === s.home;
-        s.mental = clamp(s.mental + (s.t > 300 ? -4 : 1), 0, 100); // 새벽엔 손님 한 명 한 명이 버겁다
-        const prev = s.flash && s.flash.text.startsWith('꾸벅') ? s.flash.text + '\n' : '';
-        s.flash = { text: `${prev}${region(c.to).name} 도착. 운임 ${won(c.fare)} → 실수령 ${won(net)}`, fx: '' };
+        s.mental = clamp(s.mental + (s.t > 360 ? -6 : s.t > 240 ? -3 : 1), 0, 100); // 새벽엔 손님 한 명 한 명이 버겁다
+        if (s.mental > 0 && s.mental < GAME.grumpyMental && rnd(s) < GAME.grumpyChance) {
+          s.rating = clamp(Math.round((s.rating - 0.2) * 100) / 100, 1, 5);
+          addFlash(s, '나도 모르게 대답이 퉁명스러웠다. 손님이 별점을 깎았다.', '평점 -0.2');
+        }
+        addFlash(s, `${region(c.to).name} 도착. 운임 ${won(c.fare)} → 실수령 ${won(net)}`, `돈 +${won(net)}`);
+        if (s.combo >= 2) {
+          const b = Math.round(Math.min(GAME.comboMax, GAME.comboBonus * (s.combo - 1)) * (s.rfx.comboMul || 1));
+          s.money += b; s.comboEarned += b;
+          addFlash(s, `${s.combo}연속 콜! 달무리 연속 운행 보너스`, `돈 +${won(b)}`);
+        }
         log(s, `${region(c.from).name}→${region(c.to).name} 운행 완료 +${won(net)}`);
         break;
       }
@@ -697,6 +1220,7 @@ function runTrip(s) {
       case 'street': tr.stage = 'done'; ev = rollEvent(s, 'street'); break;
       case 'done': s.trip = null; return enterReturn(s);
     }
+    if (s.hp <= 0) { s.trip = null; return endGame(s, 'collapse', 'ambulance'); }
     if (ev) { s.after = 'trip'; return showEvent(s, ev); }
   }
 }
@@ -705,22 +1229,25 @@ function runTrip(s) {
 function moveOptions(s, to, purpose) {
   const km = roadKm(s.loc, to), from = region(s.loc), t = s.t, opts = [];
   const isLate = t >= GAME.lastTrain && t < GAME.firstTrain;
-  // 대중교통
+  const fold = !s.flags.wheel;   // 빌린 전동휠은 못 싣는다. 내 접이식 킥보드는 접어서 탄다
   if (from.hub > 0 || t < 150) {
     if (!isLate) {
-      if (!s.flags.wheel) opts.push({ mode: 'transit', label: t < GAME.lastTrain ? '버스·지하철' : '첫차', cost: km > 20 ? 2800 : 1500, min: 15 + Math.round(km * 2.2), hp: 3 });
+      if (fold) opts.push({ mode: 'transit', label: t < GAME.lastTrain ? '버스·지하철' : '첫차', cost: km > 20 ? 2800 : 1500, min: 15 + Math.round(km * 2.2), hp: 3 });
     } else if (purpose === 'home' && t < GAME.firstTrain) {
       opts.push({ mode: 'firstTrain', label: '첫차 기다리기', cost: km > 20 ? 2800 : 1500, min: (GAME.firstTrain - t) + Math.round(km * 2.2), hp: 10 });
     }
-    if (isLate && t < GAME.shuttleEnd && from.hub > 0 && !s.flags.wheel) {
+    if (isLate && t < GAME.shuttleEnd && from.hub > 0 && fold) {
       opts.push({ mode: 'shuttle', label: '반딧불 셔틀', cost: 3000, min: 20 + Math.round(km * 2), hp: 4 });
     }
   }
   if (s.flags.team && purpose === 'return') opts.push({ mode: 'team', label: '앞차 타고 복귀', cost: 0, min: 5 + Math.round(km * 1.5), hp: 1 });
-  opts.push({ mode: 'taxi', label: '택시', cost: taxiCost(km, t), min: 5 + Math.round(km * 1.5), hp: 0 });
+  const tc = taxiCost(km, t);
+  if (purpose === 'return' && from.hub > 0) opts.push({ mode: 'share', label: '기사 합승 택시', cost: round100(tc * GAME.shareTaxi), min: 15 + Math.round(km * 1.6), hp: 1 });
+  opts.push({ mode: 'taxi', label: '택시', cost: tc, min: 5 + Math.round(km * 1.5), hp: 0 });
   if (s.flags.wheel) opts.push({ mode: 'wheel', label: '전동휠', cost: 0, min: Math.round(km * 2.5), hp: Math.round(km * 0.5) });
+  else if (s.gear.kick && km <= 12) opts.push({ mode: 'mykick', label: '내 킥보드', cost: 0, min: Math.round(km * 3), hp: Math.round(km * 0.7) });
   else if (from.kick && km <= 12) opts.push({ mode: 'kick', label: '밤토끼카 킥보드', cost: 1000 + Math.round(km * 4) * 180, min: Math.round(km * 4), hp: Math.round(km * (t >= 300 ? 1.8 : 1.2)) });
-  if (km <= 8 && !s.flags.wheel) opts.push({ mode: 'walk', label: '뚜벅이', cost: 0, min: Math.round(km * 13), hp: Math.round(km * 2.5) });
+  if (km <= 8 && !s.flags.wheel && !s.gear.kick) opts.push({ mode: 'walk', label: '뚜벅이', cost: 0, min: Math.round(km * 13), hp: Math.round(km * GAME.walkHpPerKm * 0.8) });
   return opts.map(o => ({ ...o, km }));
 }
 function moveLabel(o) {
@@ -730,24 +1257,20 @@ function moveLabel(o) {
   return parts.join(' · ');
 }
 
-function enterReturn(s) {
-  tickFatigue(s);
-  if (s.warn >= 3) return endGame(s, 'suspend');
+function enterReturn(s, force) {
+  if (checkOver(s)) return;
   if (s.pendingCalls.length) return enterBoard(s, true);
-  if (s.hp <= 0) return enterHome(s, 'collapse');
-  if (s.mental <= 0) return enterHome(s, 'mental');
-  if (s.t >= GAME.shiftEnd) return enterHome(s, 'normal', '05:30, 근무 시간이 끝났습니다.');
   const here = region(s.loc);
   if (here.hub >= 2) return enterBoard(s, true);
   const to = nearestHub(s.loc);
   const mv = moveOptions(s, to, 'return');
   s.screen = {
-    kind: 'return', title: '복귀',
-    text: `여기는 ${here.name}. 콜이 많은 ${region(to).name}까지 ${roadKm(s.loc, to)}km.\n${s.t < GAME.lastTrain ? '아직 막차 전이다.' : s.t < GAME.firstTrain ? '막차는 끊겼다.' : '첫차가 다닌다.'}`,
+    kind: 'return', title: here.hub === 0 ? '오지에 떨어졌다' : '번화가로 돌아가기', to,
+    text: `여기는 ${here.name}. 콜이 많은 ${region(to).name}까지 ${roadKm(s.loc, to)}km.\n${here.hub === 0 ? '버스도 킥보드도 없는 동네다. ' : ''}${s.t < GAME.lastTrain ? '아직 막차 전이다.' : s.t < GAME.firstTrain ? '막차는 끊겼다.' : '첫차가 다닌다.'}`,
     options: [
-      ...mv.map(o => ({ label: `${o.label} → ${region(to).name} 복귀`, sub: moveLabel(o), act: { t: 'move', to, mode: o.mode } })),
-      { label: `${here.name}에서 콜 기다리기`, sub: '주거지라 콜이 적다', act: { t: 'stay' } },
-      { label: '여기서 퇴근하기', sub: `집까지 ${roadKm(s.loc, s.home)}km`, act: { t: 'quit' } },
+      ...mv.map(o => ({ grp: 'move', label: `${o.label}`, sub: moveLabel(o), cost: o.cost, mode: o.mode, act: { t: 'move', to, mode: o.mode } })),
+      { grp: 'act', label: `${here.name}에서 콜 기다리기`, sub: here.hub === 0 ? '콜이 거의 없다' : '주거지라 콜이 적다', act: { t: 'stay' }, icon: 'wait' },
+      { grp: 'act', label: '여기서 퇴근하기', sub: `집까지 ${roadKm(s.loc, s.home)}km`, act: { t: 'quit' }, icon: 'quit' },
     ],
   };
 }
@@ -757,50 +1280,81 @@ function doMove(s, to, mode, purpose) {
   let hp = o.hp, min = o.min, extra = '';
   if (mode === 'kick' && rnd(s) < 0.08) { hp += 15; min += 5; extra = ' 보도블록 턱에서 넘어졌다. 아야.'; }
   s.money -= o.cost; s.moveSpent += o.cost;
+  if (mode === 'taxi') s.taxiCount += 1;
   if (purpose === 'return') s.idleMin += min;
   s.t += min; s.hp = clamp(s.hp - hp, 0, 100);
   if (mode === 'walk') s.walkedKm += o.km;
   s.loc = to;
-  return `${o.label}(으)로 ${region(to).name} 도착. ${moveLabel(o)}${extra}`;
+  return { text: `${o.label}(으)로 ${region(to).name} 도착.${extra}`, fx: [o.cost ? `돈 ${won(-o.cost)}` : '', `${min}분 소요`, hp ? `체력 -${hp}` : ''].filter(Boolean).join(' · ') };
 }
 
 function enterHome(s, ending, note) {
   s.pendingEnding = ending;
   const forced = ending !== 'normal' || s.t >= GAME.shiftEnd;
-  const head = ending === 'collapse' ? '체력이 바닥났다. 오늘은 여기까지.' : ending === 'mental' ? '멘탈이 바닥났다. 더는 못 하겠다.' : (note || '퇴근을 결심했다.');
+  const head = ending === 'mental' ? '멘탈이 바닥났다. 더는 한 마디도 못 듣겠다.' : (note || '퇴근을 결심했다.');
   if (s.loc === s.home) {
-    s.screen = { kind: 'home', title: '퇴근길', text: `${head}\n마침 여기가 우리 동네다!`, options: [{ label: '집으로 (도보 5분)', act: { t: 'goHome', mode: 'here' }, primary: true }] };
+    s.screen = { kind: 'home', title: '퇴근길', text: `${head}\n마침 여기가 우리 동네다!`, options: [{ grp: 'move', label: '집으로', sub: '도보 5분', act: { t: 'goHome', mode: 'here' }, primary: true }] };
     return;
   }
-  const mv = moveOptions(s, s.home, 'home').filter(o => !(ending === 'collapse' && (o.mode === 'walk' || o.mode === 'kick')));
-  const opts = mv.map(o => ({ label: `${o.label} → 집으로`, sub: moveLabel(o) + (o.mode === 'firstTrain' ? ` · ${fmtT(GAME.firstTrain)} 출발` : ''), act: { t: 'goHome', mode: o.mode } }));
-  if (!forced) opts.push({ label: '아니, 조금 더 일한다', act: { t: 'back' } });
+  const mv = moveOptions(s, s.home, 'home');
+  const opts = mv.map(o => ({ grp: 'move', label: `${o.label}`, sub: moveLabel(o) + (o.mode === 'firstTrain' ? ` · ${fmtT(GAME.firstTrain)} 출발` : ''), cost: o.cost, mode: o.mode, act: { t: 'goHome', mode: o.mode } }));
+  if (!forced) opts.push({ grp: 'act', label: '아니, 조금 더 일한다', sub: '콜 목록으로', act: { t: 'back' }, icon: 'move' });
   s.screen = { kind: 'home', title: '퇴근길', text: `${head}\n${region(s.loc).name}에서 집(${region(s.home).name})까지 ${roadKm(s.loc, s.home)}km. 지금 ${fmtT(s.t)}.`, options: opts };
 }
 
 function endGame(s, ending, homeBy) {
   s.ending = ending;
-  const net = s.money;
+  const extras = [];   // 정산 때 밝혀지는 것들(복권, 병원비, 미션 보너스)
+  if (ending === 'collapse') { s.money -= GAME.collapseBill; extras.push(['응급실·약값', -GAME.collapseBill]); }
+  let lottoWin = false;
+  if (s.flags.lotto) {
+    lottoWin = rnd(s) < GAME.lottoChance;
+    if (lottoWin) { s.money += GAME.lottoPrize; extras.push(['복권 당첨!', GAME.lottoPrize]); } else extras.push(['복권: 꽝. 그래도 설렜다', 0]);
+  }
   const total = s.idleMin + s.driveMin;
-  s.summary = {
-    ending, net, gross: s.gross, fees: s.fees, calls: s.calls, rating: s.rating, warn: s.warn,
+  const newCards = s.events.filter(id => !s.seenBefore[id]).length;
+  const m = {
+    ending, net: s.money, goal: s.goal, gross: s.gross, fees: s.fees, calls: s.calls, rating: s.rating, warn: s.warn,
     hp: s.hp, mental: s.mental, moveSpent: s.moveSpent, walkedKm: Math.round(s.walkedKm * 10) / 10,
     idleMin: s.idleMin, driveMin: s.driveMin, idleRatio: total ? s.idleMin / total : 0,
     homeBy: homeBy || null, homeT: s.t, lastCallHome: s.lastCallHome && homeBy === 'here' && s.calls > 0 && s.t >= 330,
-    radish: !!s.flags.radish, choices: s.choices,
+    radish: !!s.flags.radish, choices: s.choices, run: s.run, rank: s.rank,
+    maxCombo: s.maxCombo, comboEarned: s.comboEarned, taxiCount: s.taxiCount, lateCalls: s.lateCalls,
+    remoteCalls: s.remoteCalls, surgeCalls: s.surgeCalls, rareSeen: s.rareSeen, newCards, events: s.events.slice(),
+    lottoWin, extras,
   };
-  s.summary.titles = TITLES.filter(ti => ti.when.every(([k, op, v]) => {
-    const x = s.summary[k];
-    return op === '==' ? x === v : op === '>=' ? x >= v : op === '<=' ? x <= v : op === '<' ? x < v : op === '>' ? x > v : false;
-  })).slice(0, 3);
-  if (s.summary.titles.length > 1) s.summary.titles = s.summary.titles.filter(t => t.id !== 'survivor');
-  s.screen = { kind: 'end', title: '오늘 밤 정산', options: [{ label: '다시 하기', act: { t: 'restart' }, primary: true }] };
+  // 미션 판정(실패 엔딩이어도 달성한 것은 인정)
+  m.missions = s.missions.map(id => { const M = MISSIONS.find(x => x.id === id); return { id, text: M.text, done: testWhen(m, M.when) }; });
+  const done = m.missions.filter(x => x.done).length;
+  if (done) { const b = done * GAME.missionBonus; s.money += b; m.net = s.money; extras.push([`미션 보너스 x${done}`, b]); }
+  m.goalHit = m.net >= m.goal;
+  m.hourly = Math.round(m.net / Math.max(1, s.t / 60) / 100) * 100;
+  const ratio = m.net / m.goal;
+  m.grade = ending !== 'normal' ? 'F' : ratio >= 1.5 ? 'S' : ratio >= 1 ? 'A' : ratio >= 0.7 ? 'B' : ratio >= 0.4 ? 'C' : ratio >= 0 ? 'D' : 'F';
+  m.titles = TITLES.filter(ti => testWhen(m, ti.when)).slice(0, 3);
+  if (m.titles.length > 1) m.titles = m.titles.filter(t => t.id !== 'survivor');
+  const lines = ONELINERS.filter(o => testWhen(m, o.when)).slice(0, ending !== 'normal' || m.lottoWin ? 1 : 3);
+  m.oneLiner = pick(s, lines).text.replace('{hourly}', won(m.hourly)).replace('{calls}', m.calls).replace('{idle}', Math.round(m.idleRatio * 100)).replace('{move}', won(m.moveSpent));
+  // 경험치
+  const X = GAME.xp, parts = [];
+  parts.push(['순수익', Math.max(0, Math.floor(m.net / X.perNet))]);
+  parts.push([`콜 ${m.calls}건`, m.calls * X.perCall]);
+  if (done) parts.push([`미션 ${done}개`, done * X.mission]);
+  if (newCards) parts.push([`새 카드 ${newCards}장`, newCards * X.newCard]);
+  if (m.goalHit) parts.push(['목표 달성', X.goal]);
+  if (ending === 'normal') parts.push(['무사 귀가', X.safe]);
+  let xp = parts.reduce((a, p) => a + p[1], 0);
+  if (ending !== 'normal') { const cut = Math.floor(xp * (1 - X.failMul)); parts.push([{ suspend: '배차 정지', collapse: '체력 방전', mental: '멘탈 셧다운' }[ending], -cut]); xp -= cut; }
+  m.xp = { parts, total: xp };
+  s.summary = m;
+  s.screen = { kind: 'end', title: '오늘 밤 정산', options: [{ label: '한 판 더', act: { t: 'restart' }, primary: true }] };
 }
 
-function shareText(s) {
+const END_LABEL = { normal: '무사 퇴근', suspend: '배차 정지', collapse: '체력 방전', mental: '멘탈 셧다운' };
+function shareText(s, meta) {
   const m = s.summary;
-  const end = { normal: '무사 퇴근', suspend: '배차 정지', collapse: '체력 방전', mental: '멘탈 셧다운' }[m.ending];
-  return `[막콜 잡으면 퇴근] 오늘 밤 정산\n${end} · ${fmtT(m.homeT)} 귀가\n순수익 ${won(m.net)} (목표의 ${Math.round(m.net / GAME.goal * 100)}%)\n콜 ${m.calls}건 · 공차 ${Math.round(m.idleRatio * 100)}% · 평점 ★${m.rating.toFixed(1)}\n칭호: ${m.titles.map(t => t.name).join(', ')}\n#막콜잡으면퇴근`;
+  const rk = meta ? RANKS[rankIndex(meta)].name : RANKS[m.rank].name;
+  return `[막콜 잡으면 퇴근] ${m.run}번째 밤 · ${rk}\n${END_LABEL[m.ending]} · ${fmtT(m.homeT)} 귀가 · 등급 ${m.grade}\n순수익 ${won(m.net)} (목표의 ${Math.round(m.net / m.goal * 100)}%) · 시급 ${won(m.hourly)}\n콜 ${m.calls}건 · 최대 ${m.maxCombo}연속 · 공차 ${Math.round(m.idleRatio * 100)}% · ★${m.rating.toFixed(1)}\n칭호: ${m.titles.map(t => t.name).join(', ')}\n"${m.oneLiner}"\n#막콜잡으면퇴근`;
 }
 
 // --- 선택 처리 ---
@@ -824,38 +1378,51 @@ function choose(s, idx) {
     }
     case 'gwiga': {
       s.gwigaUsed = true;
-      const ok = rnd(s) < (s.flags.gwigaTip ? 0.9 : 0.7);
+      const ok = rnd(s) < Math.min(0.95, (s.flags.gwigaTip ? 0.9 : 0.7) + (s.rfx.gwigaBonus || 0));
       if (ok) {
         const c = makeCall(s, s.loc, s.home, []); c.special = '귀가콜'; c.homeward = true;
         s.board.unshift(c);
-        s.flash = { text: `집 방향 콜이 잡혔다! ${region(s.home).name}행 ${won(c.fare)}`, fx: '' };
+        addFlash(s, `집 방향 콜이 잡혔다! ${region(s.home).name}행 ${won(c.fare)}`);
         enterBoard(s, false);
       } else {
         s.t += 15; s.idleMin += 15; s.mental = clamp(s.mental - 10, 0, 100);
-        s.flash = { text: '귀가콜인 줄 알았는데 장난콜. 오늘의 귀가콜 한 장이 날아갔다.', fx: '15분 소요 · 멘탈 -10' };
+        addFlash(s, '귀가콜인 줄 알았는데 장난콜. 오늘의 귀가콜 한 장이 날아갔다.', '15분 소요 · 멘탈 -10');
         enterBoard(s, true);
       }
       break;
     }
+    case 'regular': {
+      s.regularUsed = true;
+      const to = pick(s, REGIONS.filter(x => x.hub === 1 && x.id !== s.loc)).id;
+      const c = makeCall(s, s.loc, to, []); c.fare = Math.round(c.fare * 1.3 / 1000) * 1000; c.special = '단골'; c.safe = true; c.pickupKm = 0.3;
+      s.board.unshift(c);
+      addFlash(s, `"기사님, 마침 부르려던 참이에요." 단골 콜 ${region(to).name}행 ${won(c.fare)}`);
+      enterBoard(s, false);
+      break;
+    }
     case 'wait': {
-      const m = rint(s, 10, 15);
-      s.t += m; s.idleMin += m; s.hp = clamp(s.hp - 2, 0, 100); s.mental = clamp(s.mental - 2, 0, 100);
-      s.flash = { text: `${m}분 기다렸다.`, fx: '체력 -2 · 멘탈 -2' };
+      const bat = s.gear.battery, m = bat ? rint(s, 8, 10) : rint(s, 10, 15);
+      s.t += m; s.idleMin += m; s.hp = clamp(s.hp - (bat ? 1 : 2), 0, 100); if (!bat) s.mental = clamp(s.mental - 3, 0, 100);
+      addFlash(s, `${m}분 기다렸다.`, bat ? '체력 -1' : '체력 -2 · 멘탈 -3');
       const ev = rollEvent(s, 'wait');
       if (ev) { s.after = 'board'; showEvent(s, ev); } else enterBoard(s, true);
       break;
     }
     case 'rest': {
-      s.t += 20; s.idleMin += 20; s.money -= 3000; s.hp = clamp(s.hp + 12, 0, 100); s.mental = clamp(s.mental + 5, 0, 100); s.rests += 1;
-      s.flash = { text: '편의점 온장고 캔커피 하나. 살 것 같다.', fx: '돈 -3,000원 · 체력 +12 · 멘탈 +5 · 20분' };
+      s.t += 20; s.idleMin += 20; s.money -= GAME.restCost; s.hp = clamp(s.hp + GAME.restHp, 0, 100); s.mental = clamp(s.mental + GAME.restMental, 0, 100); s.rests += 1;
+      resetCombo(s);
+      addFlash(s, '편의점 온장고 캔커피 하나. 살 것 같다.', `돈 ${won(-GAME.restCost)} · 체력 +${GAME.restHp} · 멘탈 +${GAME.restMental} · 20분 소요`);
       enterBoard(s, true);
       break;
     }
     case 'quit': enterHome(s, 'normal'); break;
     case 'back': s.pendingEnding = null; enterBoard(s, true); break;
     case 'stay': enterBoard(s, true); break;
+    case 'toReturn': enterReturn(s); break;
+    case 'surgeMove':
     case 'move': {
-      s.flash = { text: doMove(s, a.to, a.mode, 'return'), fx: '' };
+      const r = doMove(s, a.to, a.mode, 'return');
+      addFlash(s, r.text, r.fx);
       enterBoard(s, true);
       break;
     }
@@ -873,10 +1440,12 @@ function choose(s, idx) {
       for (const o of ch.outcomes) { r -= o.p; if (r <= 0) { out = o; break; } }
       const inRide = ev.phase === 'ride';
       const fxText = applyFx(s, out.fx, !inRide);
-      s.flash = { text: `${ev.title}: ${out.text}`, fx: fxText };
+      addFlash(s, out.text, fxText);
+      s.flash.title = ev.title;
       log(s, `${ev.title} → ${ch.label}`);
       if (out.fx.chain) { const nx = EVENTS.find(e => e.id === out.fx.chain); return showEvent(s, nx), true; }
-      if (s.warn >= 3) { s.trip = null; endGame(s, 'suspend'); break; }
+      if (s.warn >= GAME.maxWarn) { s.trip = null; endGame(s, 'suspend'); break; }
+      if (s.hp <= 0) { s.trip = null; endGame(s, 'collapse', 'ambulance'); break; }
       if (out.fx.quit) { s.trip = null; s.pendingCalls = []; enterHome(s, 'normal'); break; }
       if (s.trip) runTrip(s);
       else enterBoard(s, true);
@@ -887,86 +1456,438 @@ function choose(s, idx) {
   return true;
 }
 
-if (typeof module !== 'undefined') module.exports = { newGame, choose, shareText, fmtT, won };
+if (typeof module !== 'undefined') module.exports = { newGame, choose, shareText, fmtT, won, newMeta, rankIndex, rankProgress, gearState, buyGear, nextGear, applyRun, dexCount, region, roadKm };
 </script>
 
 <!-- ===================== UI ===================== -->
 <script id="game-ui">
-let S = newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+// 화면 그리기와 저장만 담당한다. 규칙은 전부 game-engine에 있다.
+const KEY = 'makcall.meta.v2';
+const Q = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(kv => { const [k, v] = kv.split('='); return [k, v == null ? '1' : decodeURIComponent(v)]; }));
 const $ = sel => document.querySelector(sel);
+const NOSAVE = !!(Q.demo || Q.nosave);
+const STATIC = !!Q.noanim || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+if (Q.noanim) document.documentElement.classList.add('noanim');
+let META = loadMeta(), S = null, PAGE = 'lobby', REPORT = null;
+const prev = { money: null, hp: null, mental: null, rating: null, warn: 0, shown: 0 };
+
+function loadMeta() {
+  if (Q.demo) return demoMeta();
+  try { const m = JSON.parse(localStorage.getItem(KEY)); if (m && m.v === 2) return Object.assign(newMeta(), m); } catch (e) {}
+  return newMeta();
+}
+function save() { if (NOSAVE) return; try { localStorage.setItem(KEY, JSON.stringify(META)); } catch (e) {} }
+function demoMeta() { // 스크린샷·시연용 중간 진행 상태(#demo)
+  const m = newMeta();
+  Object.assign(m, { runs: 6, xp: 640, bank: 134000, best: 187400, total: 612000, gear: ['battery', 'hotpack', 'kick'] });
+  if (Q.xp) m.xp = Number(Q.xp);
+  EVENTS.forEach((e, i) => { if (i % 5 !== 3 && i % 7 !== 5) m.seen[e.id] = 1 + (i % 3); });
+  ['boss', 'last_call_god', 'first_train', 'walker', 'survivor', 'taxi_donor', 'combo_king'].forEach(t => m.titles[t] = 1);
+  m.history = [{ n: 6, net: 142300, grade: 'A', ending: 'normal', calls: 5, title: '막콜의 신' }, { n: 5, net: 61200, grade: 'F', ending: 'collapse', calls: 4, title: '체력 방전' }, { n: 4, net: 187400, grade: 'S', ending: 'normal', calls: 6, title: '오늘의 사장님' }];
+  return m;
+}
 function esc(x) { return String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function barHtml(lbl, v, max, color, txt) {
-  return `<div class="bar"><span class="lbl">${lbl}</span><span class="track"><span class="fill" style="display:block;width:${Math.max(0, v / max * 100)}%;background:${color}"></span></span><span class="val">${txt}</span></div>`;
+function vib(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 1800); }
+const wonS = n => (n < 0 ? '-' : '') + Math.abs(Math.round(n)).toLocaleString('ko-KR');
+
+// ---------- 아이콘(인라인 SVG) ----------
+const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const ICON = {
+  home: svg('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>'),
+  star: svg('<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/>'),
+  bolt: svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
+  wait: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  rest: svg('<path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M17 10h2a2 2 0 010 5h-2"/><path d="M8 3v3M12 3v3"/>'),
+  move: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  quit: svg('<path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z"/>'),
+  battery: svg('<rect x="3" y="8" width="16" height="9" rx="2"/><path d="M22 11v3M7 11v3M11 11v3"/>'),
+  hotpack: svg('<path d="M12 3c1 3 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>'),
+  bodycam: svg('<rect x="5" y="4" width="14" height="16" rx="3"/><circle cx="12" cy="11" r="3"/><path d="M10 17h4"/>'),
+  kick: svg('<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 18h7M16 18L13 5h-3"/>'),
+  regular: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 11h5M7 14h8"/><circle cx="17" cy="10.5" r="1"/>'),
+  insider: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>'),
+  car: svg('<path d="M4 16v-3l2-5a2 2 0 012-1h8a2 2 0 012 1l2 5v3"/><path d="M3 16h18v2H3z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="16.5" cy="18" r="1.5"/>'),
+  office: svg('<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
+};
+function emblem(idx) {
+  const n = idx + 1, gold = n >= 7, c1 = gold ? '#ffd978' : '#5ef2ff', c2 = gold ? '#ff9d4d' : '#9d8cff';
+  const chev = Math.min(3, n), stars = Math.min(3, Math.max(0, n - 3));
+  let g = '';
+  for (let i = 0; i < chev; i++) g += `<path d="M20 ${44 - i * 8}l12 -8 12 8" stroke="url(#eg${n})" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  for (let i = 0; i < stars; i++) g += `<circle cx="${32 + (i - (stars - 1) / 2) * 9}" cy="15.5" r="2.6" fill="${c1}"/>`;
+  if (gold) g += `<path d="M22 19l3 -7 7 5 7 -5 3 7z" fill="${c1}"/>`;
+  return `<svg class="emblem" viewBox="0 0 64 64"><defs><linearGradient id="eg${n}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+    <path d="M32 3l25 14v30L32 61 7 47V17z" fill="rgba(255,255,255,.05)" stroke="url(#eg${n})" stroke-width="2.5"/>${g}</svg>`;
 }
+
+// ---------- 로비 배경: 심야 스카이라인 ----------
+function skyline() {
+  let r = 7; const rand = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  let far = '', near = '', win = '', stars = '';
+  for (let i = 0; i < 34; i++) stars += `<circle cx="${(rand() * 390).toFixed(0)}" cy="${(rand() * 120).toFixed(0)}" r="${(0.4 + rand() * 0.9).toFixed(1)}" fill="#fff" opacity="${(0.25 + rand() * 0.6).toFixed(2)}"/>`;
+  for (let x = 0; x < 390;) { const w = 22 + rand() * 30, h = 50 + rand() * 80; far += `<rect x="${x.toFixed(0)}" y="${(218 - h).toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}"/>`; x += w + 2; }
+  for (let x = -6; x < 390;) {
+    const w = 30 + rand() * 38, h = 28 + rand() * 78; near += `<rect x="${x.toFixed(0)}" y="${(218 - h).toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}"/>`;
+    for (let wy = 218 - h + 7; wy < 208; wy += 9) for (let wx = x + 5; wx < x + w - 6; wx += 8) if (rand() < 0.3) win += `<rect x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="3.5" height="4.5" fill="${rand() < 0.75 ? '#ffc24d' : '#5ef2ff'}" opacity="${(0.35 + rand() * 0.6).toFixed(2)}"/>`;
+    x += w + 3;
+  }
+  return `<svg viewBox="0 0 390 218" preserveAspectRatio="xMidYMax slice"><defs>
+    <radialGradient id="moon"><stop offset="0" stop-color="#fff7d6"/><stop offset=".55" stop-color="#ffe9a3"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fadeb" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#070b1a" stop-opacity="0"/><stop offset="1" stop-color="#0a0f28"/></linearGradient></defs>
+    ${stars}<circle cx="318" cy="52" r="46" fill="url(#moon)" opacity=".35"/><circle cx="318" cy="52" r="19" fill="#fff3c4"/>
+    <g fill="#141c4a">${far}</g><g fill="#0a1030">${near}</g>${win}<rect width="390" height="218" fill="url(#fadeb)"/></svg>`;
+}
+
+// ---------- 미니맵 ----------
+const CALL_COLORS = ['#5ef2ff', '#ff5fa8', '#ffc24d', '#9d8cff'];
+function mapSvg(o) {
+  const W = 340, H = 150, X = x => (x + 37) / 68 * W, Y = y => 8 + (32 - y) / 66 * (H - 16);
+  const P = id => { const r = region(id); return [X(r.x), Y(r.y)]; };
+  const labels = {};
+  const lab = (id, txt, col) => { labels[id] = { txt: txt || region(id).name, col: col || '#cfd6ff' }; };
+  let lines = '', marks = '';
+  (o.calls || []).forEach((c, i) => {
+    const [x1, y1] = P(c.from), [x2, y2] = P(c.to), col = CALL_COLORS[i % 4];
+    const mx = (x1 + x2) / 2 - (y2 - y1) * 0.18, my = (y1 + y2) / 2 + (x2 - x1) * 0.18;
+    lines += `<path class="dash" d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" stroke="${col}" stroke-width="1.6" fill="none" opacity=".85"/>`;
+    marks += `<circle cx="${x2}" cy="${y2}" r="6.5" fill="${col}"/><text x="${x2}" y="${y2 + 3.2}" text-anchor="middle" font-size="9" font-weight="800" fill="#06101e">${i + 1}</text>`;
+    lab(c.to, null, col);
+  });
+  if (o.route) {
+    const [x1, y1] = P(o.route.from), [x2, y2] = P(o.route.to), t = o.route.prog;
+    lines += `<path d="M${x1},${y1} L${x2},${y2}" stroke="rgba(157,140,255,.35)" stroke-width="3" stroke-linecap="round"/><path class="dash" d="M${x1},${y1} L${x2},${y2}" stroke="#9d8cff" stroke-width="1.6"/>`;
+    const cx = x1 + (x2 - x1) * t, cy = y1 + (y2 - y1) * t;
+    marks += `<circle class="pulse" cx="${cx}" cy="${cy}" r="5" fill="#fff" opacity=".5"/><circle cx="${cx}" cy="${cy}" r="4" fill="#fff"/>`;
+    lab(o.route.from); lab(o.route.to, null, '#c9c0ff');
+  }
+  let dots = '';
+  for (const r of REGIONS) {
+    const x = X(r.x), y = Y(r.y);
+    if (r.hub === 0) dots += `<rect x="${x - 2.2}" y="${y - 2.2}" width="4.4" height="4.4" transform="rotate(45 ${x} ${y})" fill="#6b3a55"/>`;
+    else dots += `<circle cx="${x}" cy="${y}" r="${[0, 2.4, 3.2, 4.2][r.hub]}" fill="${r.hub >= 2 ? '#6f7cc0' : '#3c4680'}"/>`;
+  }
+  if (o.surge) { const [x, y] = P(o.surge); marks += `<circle class="pulse" cx="${x}" cy="${y}" r="7" fill="none" stroke="#ff5fa8" stroke-width="2"/><circle cx="${x}" cy="${y}" r="5" fill="#ff5fa8"/>`; lab(o.surge, region(o.surge).name + ' 할증', '#ff5fa8'); }
+  if (o.home) { const [x, y] = P(o.home); marks += `<path d="M${x - 5},${y + 1} L${x},${y - 5} L${x + 5},${y + 1} V${y + 5} H${x - 5} Z" fill="#59e8a0"/>`; if (!labels[o.home] || o.home !== o.loc) lab(o.home, '집 ' + region(o.home).name, '#59e8a0'); }
+  if (o.loc && !o.route) { const [x, y] = P(o.loc); marks += `<circle class="pulse" cx="${x}" cy="${y}" r="5" fill="#5ef2ff" opacity=".6"/><circle cx="${x}" cy="${y}" r="4.2" fill="#5ef2ff" stroke="#06101e" stroke-width="1.2"/>`; lab(o.loc, (o.loc === o.home ? '집 ' : '') + region(o.loc).name, '#fff'); }
+  let texts = '';
+  for (const id in labels) { const [x, y] = P(id), end = x > W - 62; texts += `<text x="${x + (end ? -9 : 9)}" y="${y + 3.5}" text-anchor="${end ? 'end' : 'start'}" font-size="10" font-weight="700" fill="${labels[id].col}" stroke="#0b1030" stroke-width="3" paint-order="stroke">${esc(labels[id].txt)}</text>`; }
+  const river = `<path d="M0,${Y(7)} C${X(-22)},${Y(11)} ${X(-14)},${Y(1)} ${X(-5)},${Y(3.5)} S${X(12)},${Y(8)} ${W},${Y(3)}" stroke="rgba(94,242,255,.13)" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+  return `<div class="map"><div class="cap">${o.cap || ''}</div><svg viewBox="0 0 ${W} ${H}"><defs><pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="rgba(140,160,255,.16)"/></pattern></defs>
+    <rect width="${W}" height="${H}" fill="url(#grid)"/>${river}${dots}${lines}${marks}${texts}</svg></div>`;
+}
+
+// ---------- 숫자 카운트업 ----------
+function countUp(el, from, to, ms, fmt) {
+  if (!el) return;
+  if (STATIC) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  el.textContent = fmt(from); requestAnimationFrame(step);
+}
+function runCounters() {
+  document.querySelectorAll('[data-count]').forEach(el => countUp(el, Number(el.dataset.from || 0), Number(el.dataset.count), Number(el.dataset.ms || 1100), v => wonS(v) + (el.dataset.unit || '')));
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w + '%')));
+}
+
+// ---------- HUD ----------
 function renderHud() {
-  const warn = '●'.repeat(Math.min(3, S.warn)) + '○'.repeat(Math.max(0, 3 - S.warn));
-  const hpC = S.hp > 40 ? 'var(--good)' : S.hp > 20 ? 'var(--accent)' : 'var(--bad)';
-  const mC = S.mental > 40 ? '#7aa7ff' : S.mental > 20 ? 'var(--accent)' : 'var(--bad)';
-  const prog = Math.min(1, S.t / GAME.shiftEnd);
-  $('#hud').innerHTML = `
-    <div class="row1"><span class="clock">${fmtT(S.t)}</span><span class="money">${won(S.money)}</span></div>
-    <div class="loc">📍 ${esc(region(S.loc).name)} · 집 ${esc(region(S.home).name)} ${S.weather === 'snow' ? '· ❄️ 첫눈' : ''}${S.flags.wheel ? ' · 전동휠' : ''}${S.flags.team ? ' · 앞차 팀' : ''}${S.flags.bodycam ? ' · 바디캠' : ''}</div>
-    <div class="bars">
-      ${barHtml('체력', S.hp, 100, hpC, S.hp)}
-      ${barHtml('멘탈', S.mental, 100, mC, S.mental)}
-      ${barHtml('평점', S.rating - 1, 4, 'var(--accent)', '★' + S.rating.toFixed(1))}
-      ${barHtml('근무', prog, 1, '#8892b0', '경고 ' + warn)}
-    </div>`;
+  const hud = $('#hud');
+  if (PAGE !== 'game' || !S || S.screen.kind === 'end' || S.screen.kind === 'intro') { hud.hidden = true; prev.money = null; return; }
+  hud.hidden = false;
+  const hpC = S.hp > 45 ? 'var(--good)' : S.hp >= 25 ? 'var(--amber)' : 'var(--bad)';
+  const mC = S.mental > 45 ? '#7aa8ff' : S.mental >= 25 ? 'var(--amber)' : 'var(--bad)';
+  const danger = S.hp < GAME.sleepyHp || S.mental < GAME.grumpyMental || S.warn >= GAME.maxWarn - 1;
+  hud.className = danger ? 'danger' : '';
+  const gp = clamp(S.money / S.goal, 0, 1) * 100;
+  const pills = [`<span class="pill star num">★ ${S.rating.toFixed(1)}</span>`,
+    `<span class="pill">경고 <span class="warn">${[0, 1, 2].map(i => `<i class="${i < S.warn ? 'on' : ''}"></i>`).join('')}</span></span>`];
+  if (S.combo >= 2) pills.push(`<span class="pill combo">${S.combo}연속 콜</span>`);
+  if (S.surge && S.t < S.surge.until) pills.push(`<span class="pill surge">${esc(region(S.surge.region).name)} 할증 ~${fmtT(S.surge.until)}</span>`);
+  if (S.weather === 'snow') pills.push('<span class="pill snow">첫눈 +40%</span>');
+  if (S.hp < GAME.sleepyHp) pills.push('<span class="pill" style="color:var(--bad)">졸음 위험</span>');
+  if (S.flags.wheel) pills.push('<span class="pill">전동휠</span>');
+  if (S.flags.team && !S.gear.car) pills.push('<span class="pill">앞차 팀</span>');
+  if (S.flags.masterTip) pills.push('<span class="pill">장인의 비법</span>');
+  const tk = t => `<u style="left:${t / GAME.shiftEnd * 100}%"></u>`;
+  hud.innerHTML = `
+    <div class="h1">
+      <div class="clock num">${fmtT(S.t)}<small>${esc(region(S.loc).name)} · 집 ${esc(region(S.home).name)}</small></div>
+      <div class="purse"><div class="money num ${S.money < 0 ? 'neg' : ''}" id="money"></div>
+        <div class="goalbar"><i style="width:${gp}%"></i></div><div class="goalline num">목표 ${wonS(S.goal)}원</div></div>
+    </div>
+    <div class="gauges">
+      <div class="g" id="g-hp"><div class="top"><span>체력</span><b class="num ${S.hp < 25 ? 'low' : ''}">${S.hp}</b></div><div class="track"><i style="width:${S.hp}%;background:${hpC}"></i></div></div>
+      <div class="g" id="g-mental"><div class="top"><span>멘탈</span><b class="num ${S.mental < 25 ? 'low' : ''}">${S.mental}</b></div><div class="track"><i style="width:${S.mental}%;background:${mC}"></i></div></div>
+    </div>
+    <div class="h3">${pills.join('')}</div>
+    <div class="night"><i style="width:${clamp(S.t / GAME.shiftEnd, 0, 1) * 100}%"></i>${tk(GAME.lastTrain)}${tk(GAME.firstTrain)}</div>`;
+  const mEl = $('#money'), fmt = v => wonS(v) + '원';
+  if (prev.money == null || prev.money === S.money) mEl.textContent = fmt(S.money);
+  else { countUp(mEl, prev.money, S.money, 700, fmt); delta(mEl.parentNode, S.money - prev.money, v => (v > 0 ? '+' : '') + wonS(v)); }
+  if (prev.hp != null && prev.hp !== S.hp) delta($('#g-hp'), S.hp - prev.hp);
+  if (prev.mental != null && prev.mental !== S.mental) delta($('#g-mental'), S.mental - prev.mental);
+  // 손맛: 돈이 들어오면 짧게, 경고·위험이면 길게
+  if (prev.money != null) {
+    if (S.warn > prev.warn) vib([60, 40, 120]);
+    else if (S.money - prev.money >= 10000) vib([12, 30, 12]);
+  }
+  Object.assign(prev, { money: S.money, hp: S.hp, mental: S.mental, warn: S.warn });
 }
+function delta(host, d, fmt) {
+  const el = document.createElement('span');
+  el.className = 'delta num ' + (d > 0 ? 'up' : 'down');
+  el.textContent = fmt ? fmt(d) : (d > 0 ? '+' : '') + d;
+  host.appendChild(el); setTimeout(() => el.remove(), 1400);
+}
+
+// ---------- 조각들 ----------
+function fxChips(fx) {
+  if (!fx) return '';
+  return '<div class="chips">' + fx.split(' · ').filter(Boolean).map(p => {
+    const c = /경고 \+|콜 취소/.test(p) ? 'down' : /소요|대기/.test(p) ? '' : /할증/.test(p) ? 'neon' : /절약|지워/.test(p) ? 'up' : /\+/.test(p) ? 'up' : /-/.test(p) ? 'down' : '';
+    return `<span class="chip ${c}">${esc(p)}</span>`;
+  }).join('') + '</div>';
+}
+function flashHtml() {
+  if (!S.flash) return '';
+  return `<div class="flash">${S.flash.title ? `<b>${esc(S.flash.title)}</b>` : ''}${esc(S.flash.text)}${fxChips(S.flash.fx)}</div>`;
+}
+function actBtn(o, i, extra = '') {
+  return `<button class="act ${o.act.t === 'quit' ? 'quit' : ''} ${o.act.t === 'surgeMove' || o.act.t === 'regular' ? 'hot' : ''} ${extra}" data-i="${i}"><span class="t">${ICON[o.icon] || ''}${esc(o.label)}</span><span class="s">${esc(o.sub || '')}</span></button>`;
+}
+function actsHtml(opts) {
+  const acts = opts.map((o, i) => [o, i]).filter(([o]) => o.grp === 'act');
+  return '<div class="acts">' + acts.map(([o, i], k) => actBtn(o, i, k === acts.length - 1 && acts.length % 2 ? 'wide' : '')).join('') + '</div>';
+}
+function movesHtml(opts) {
+  return opts.map((o, i) => o.grp !== 'move' ? '' :
+    `<button class="move" data-i="${i}" style="animation-delay:${i * 0.04}s"><span><span class="t">${esc(o.label)}</span><span class="s">${esc((o.sub || '').replace(/^[^·]*원 · |^무료 · /, ''))}</span></span>
+      <span class="c num ${!o.cost ? 'free' : o.cost >= 15000 ? 'exp' : ''}">${o.cost ? '-' + wonS(o.cost) + '원' : '무료'}</span></button>`).join('');
+}
+function missionsHtml(list, judged) {
+  return list.map(m => `<div class="mission ${judged ? (m.done ? 'done' : 'fail') : ''}"><span class="box"></span><span>${esc(m.text)}</span><em>${judged ? (m.done ? `+${GAME.xp.mission} XP · +${wonS(GAME.missionBonus)}원` : '실패') : `+${GAME.xp.mission} XP`}</em></div>`).join('');
+}
+
+// ---------- 게임 화면 ----------
+function gameHtml() {
+  const sc = S.screen;
+  if (sc.kind === 'end') return endHtml();
+  if (sc.kind === 'intro') {
+    const gears = META.gear.map(id => `<span class="chip gold">${esc(GEAR.find(g => g.id === id).name)}</span>`).join('');
+    return `<div class="card"><span class="eyebrow">출근 전 · ${esc(RANKS[S.rank].name)}</span><h2>${esc(sc.title)}</h2><p>${esc(sc.text)}</p>${gears ? `<div class="chips">${gears}</div>` : ''}</div>
+      ${mapSvg({ loc: S.loc, home: S.home, cap: '오늘의 <b>출근지</b>' })}
+      <div class="card"><span class="eyebrow">오늘의 미션</span><div style="margin-top:6px">${missionsHtml(S.missions.map(id => MISSIONS.find(m => m.id === id)))}</div></div>
+      <button class="btn primary" data-i="0">출근한다<small>20:00 · ${esc(region(S.loc).name)}</small></button>`;
+  }
+  if (sc.kind === 'event') {
+    const tr = S.trip, prog = tr ? ({ walk: 0, pickup: 0.04, drive: 0.06, ride: 0.55, pay: 0.6, arrive: 1, street: 1, done: 1 }[tr.stage] ?? 0) : 0;
+    const map = tr ? mapSvg({ home: S.home, route: { from: tr.call.from, to: tr.call.to, prog }, cap: `운행 <b>${esc(region(tr.call.from).name)} → ${esc(region(tr.call.to).name)}</b>` }) : '';
+    return `${flashHtml()}${map}<div class="event ${sc.rare ? 'rare' : ''}"><div class="no"><span>EVENT · No.${String(sc.no).padStart(2, '0')}</span><span>${sc.rare ? '<span class="badge r">희귀</span>' : ''}${sc.isNew ? '<span class="badge">NEW</span>' : ''}</span></div>
+      <h2>${esc(sc.title)}</h2><p>${esc(sc.text)}</p></div>
+      <div>${sc.options.map((o, i) => `<button class="choice" data-i="${i}" ${o.disabled ? 'disabled' : ''}><span class="k">${'ABC'[i]}</span><span>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span></button>`).join('')}</div>`;
+  }
+  if (sc.kind === 'board') {
+    const calls = sc.options.filter(o => o.grp === 'call');
+    const list = calls.map((o, i) => {
+      const c = o.call, chips = [];
+      if (c.special) chips.push(`<span class="chip gold">${esc(c.special)}</span>`);
+      if (c.homeward) chips.push('<span class="chip home">귀가 방향</span>');
+      if (c.surge) chips.push(`<span class="chip neon">할증 x${GAME.surgeMul}</span>`);
+      if (c.remote) chips.push('<span class="chip down">오지 장거리 · 복귀 험난</span>');
+      if (c.safe) chips.push('<span class="chip up">사고 없음</span>');
+      o.tagLabels.forEach(t => chips.push(`<span class="chip">${esc(t)}</span>`));
+      return `<button class="call ${c.special ? 'special' : ''}" data-i="${i}" style="--c:${CALL_COLORS[i % 4]};animation-delay:${i * 0.05}s">
+        <div class="r1"><span class="route">${esc(region(c.from).name)}<em>›</em>${esc(region(c.to).name)}</span><span class="fare num">${wonS(c.fare)}원</span></div>
+        <div class="r2"><span class="num">${c.km}km · 운행 ${o.min}분 · 손님까지 ${o.walkMin}분</span><span class="num">실수령 <b>${wonS(o.net)}</b></span></div>
+        ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}</button>`;
+    }).join('');
+    const note = sc.text.split(' · ').slice(1).join(' · ');
+    return `${flashHtml()}${mapSvg({ loc: S.loc, home: S.home, surge: S.surge && S.t < S.surge.until ? S.surge.region : null, calls: calls.map(o => o.call), cap: `현재 <b>${esc(region(S.loc).name)}</b>` })}
+      <div class="sect"><h3>달무리 콜 ${calls.length}건</h3><span>${esc(note)}</span></div>
+      ${list || '<div class="card"><p class="muted" style="font-size:14px">콜이 없다. 화면만 하얗게 빛난다. 새로고침하며 기다리거나 자리를 옮겨 보자.</p></div>'}
+      ${actsHtml(sc.options)}`;
+  }
+  // return / home
+  const to = sc.kind === 'home' ? S.home : sc.to;
+  const map = S.loc !== to ? mapSvg({ home: S.home, route: { from: S.loc, to, prog: 0 }, cap: sc.kind === 'home' ? '<b>퇴근길</b>' : '<b>복귀</b> 경로' }) : mapSvg({ loc: S.loc, home: S.home, cap: '<b>우리 동네</b>' });
+  return `${flashHtml()}${map}<div class="card"><span class="eyebrow">${sc.kind === 'home' ? '퇴근' : '복귀'}</span><h2>${esc(sc.title)}</h2><p>${esc(sc.text)}</p></div>
+    ${movesHtml(sc.options)}${actsHtml(sc.options)}`;
+}
+
+function endHtml() {
+  const m = S.summary, R = REPORT, good = m.ending === 'normal';
+  const stamp = good ? `<div class="stamp ${'SAB'.includes(m.grade) ? 'good' : ''}"><span><b>${m.grade}</b><small>오늘의 등급</small></span></div>` : `<div class="stamp txt"><span><b>${END_LABEL[m.ending]}</b></span></div>`;
+  const etc = m.net - (m.gross - m.fees - m.moveSpent) - m.extras.reduce((a, e) => a + e[1], 0) - m.comboEarned;
+  const row = (k, v, cls = '') => `<div class="${cls}"><span>${esc(k)}</span><span class="num">${v}</span></div>`;
+  const cell = (k, v) => `<div><div class="v num">${v}</div><div class="k">${k}</div></div>`;
+  const pb = RANKS[R.before + 1] && !RANKS[R.before + 1].needGear ? clamp((R.xpBefore - RANKS[R.before].xp) / (RANKS[R.before + 1].xp - RANKS[R.before].xp), 0, 1) : 0;
+  const pr = rankProgress(META), ng = nextGear(META);
+  const newNames = R.newCards.map(id => EVENTS.find(e => e.id === id)).map(e => `<span class="chip ${e.rare ? 'gold' : ''}">No.${e.no} ${esc(e.title)}</span>`).join('');
+  let nextLine = '';
+  if (pr.next && !pr.byGear) nextLine = `다음 등급 <b>${esc(pr.next.name)}</b>까지 <b class="num">${pr.need} XP</b>`;
+  else if (pr.byGear) nextLine = `<b>사무실 보증금</b>을 모으면 업체 사장`;
+  else nextLine = '최고 등급 달성';
+  let gearLine = '';
+  if (ng) { const st = gearState(META, ng); gearLine = st === 'ok' ? `<b style="color:var(--good)">${esc(ng.name)}</b> 지금 살 수 있다!` : st === 'poor' ? `<b>${esc(ng.name)}</b>까지 <b class="num">${wonS(ng.cost - META.bank)}원</b>` : `<b>${esc(ng.name)}</b>: ${esc(RANKS[ng.rank - 1].name)}부터`; }
+  return `<div class="receipt" id="share-card">${stamp}
+      <div class="hd">달무리 운행 영수증</div><div class="sub">${m.run}번째 밤 · ${esc(RANKS[m.rank].name)} · ${fmtT(m.homeT)} ${good ? '귀가' : '종료'}</div>
+      <div class="net num ${m.net < 0 ? 'neg' : ''}"><span data-count="${m.net}" data-ms="1300"></span>원</div>
+      <div class="netk num">오늘 밤 순수익 · 목표 ${wonS(m.goal)}원의 ${Math.round(m.net / m.goal * 100)}%</div>
+      <div class="gbar"><i style="width:0" data-w="${clamp(m.net / m.goal, 0, 1) * 100}"></i></div>
+      <div class="quote">${esc(m.oneLiner)}</div>
+      <div class="badges">${m.titles.map(t => `<span>${esc(t.name)}</span>`).join('')}</div>
+      <div class="rows">${row('총 운임', wonS(m.gross))}${row(S.flags.team && !S.gear.car ? '수수료·팀 몫' : '수수료', '-' + wonS(m.fees))}${row('이동비', '-' + wonS(m.moveSpent))}
+        ${m.comboEarned ? row('연속 콜 보너스', '+' + wonS(m.comboEarned)) : ''}${row('팁·식비·사용료 등', (etc > 0 ? '+' : '') + wonS(etc))}
+        ${m.extras.map(e => row(e[0], e[1] ? (e[1] > 0 ? '+' : '') + wonS(e[1]) : '0')).join('')}${row('순수익', wonS(m.net) + '원', 'tot')}</div>
+      <div class="grid">${cell('콜', m.calls + '건')}${cell('최대 연속', m.maxCombo + '콜')}${cell('시급', wonS(m.hourly))}${cell('공차', Math.round(m.idleRatio * 100) + '%')}${cell('평점', '★' + m.rating.toFixed(1))}${cell('경고', m.warn + '회')}</div>
+      <div class="tag">#막콜잡으면퇴근 · January Effect</div></div>
+    <div class="card" style="margin-top:22px"><span class="eyebrow">성장</span>
+      <div class="rank" style="margin-top:10px">${emblem(R.after)}<div style="flex:1"><div class="lv">LV.${R.after + 1}${R.rankUp ? ' · 승급!' : ''}</div><div class="nm">${esc(RANKS[R.after].name)}</div></div><div style="text-align:right"><div class="nm num" style="color:var(--cyan)">+${m.xp.total}</div><div class="muted">XP</div></div></div>
+      <div class="xpbar"><i style="width:${R.rankUp ? 0 : pb * 100}%" data-w="${pr.byGear || !pr.next ? 100 : pr.pct * 100}"></i></div>
+      <div class="between"><span>${nextLine}</span></div>
+      <div class="xpparts">${m.xp.parts.map(p => `<span class="chip ${p[1] < 0 ? 'down' : ''}">${esc(p[0])} ${p[1] > 0 ? '+' : ''}${p[1]}</span>`).join('')}</div></div>
+    <div class="card"><span class="eyebrow">오늘의 미션</span><div style="margin-top:6px">${missionsHtml(m.missions, true)}</div></div>
+    ${R.newCards.length ? `<div class="card"><div class="between"><span class="eyebrow">도감 새 카드 ${R.newCards.length}장</span><span class="num"><b>${dexCount(META)}</b> / ${EVENTS.length}</span></div><div class="chips">${newNames}</div></div>` : ''}
+    <div class="card"><div class="between"><span class="eyebrow" style="color:var(--amber)">통장</span><span class="num" style="font-size:20px;font-weight:800;color:var(--amber)"><span data-count="${META.bank}" data-from="${R.bankBefore}" data-ms="1400"></span>원</span></div>
+      ${ng ? `<div class="xpbar gold"><i style="width:${clamp(R.bankBefore / ng.cost, 0, 1) * 100}%" data-w="${clamp(META.bank / ng.cost, 0, 1) * 100}"></i></div><div class="between"><span>${gearLine}</span><span class="num">${wonS(ng.cost)}원</span></div>` : ''}</div>
+    <button class="btn primary" data-do="again">한 판 더<small>${m.run + 1}번째 밤 출근</small></button>
+    <div class="btnrow"><button class="btn" data-go="shop">장비 상점${ng && gearState(META, ng) === 'ok' ? '<b>구매 가능</b>' : ''}</button><button class="btn" data-do="share">결과 공유</button><button class="btn" data-go="lobby">로비</button></div>
+    <details><summary>오늘 밤 기록</summary><ol>${S.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>`;
+}
+
+// ---------- 로비·상점·도감 ----------
+function lobbyHtml() {
+  const pr = rankProgress(META), ng = nextGear(META), first = META.runs === 0;
+  const buyable = GEAR.filter(g => gearState(META, g) === 'ok').length;
+  const nextLine = pr.next ? (pr.byGear ? '사무실 보증금을 모으면 <b>업체 사장</b>' : `다음 <b>${esc(pr.next.name)}</b>까지 <b class="num">${pr.need} XP</b>`) : '최고 등급 · 내 업체 운영 중';
+  return `<div class="hero">${skyline()}<div class="logo"><div class="a">대리기사 심야 생존기</div><div class="b">막콜 잡으면<br><i>퇴근</i></div></div></div>
+    <div class="card"><div class="rank">${emblem(pr.idx)}<div style="flex:1"><div class="lv">LV.${pr.idx + 1} · ${META.runs}회차</div><div class="nm">${esc(pr.cur.name)}</div></div></div>
+      <div class="xpbar"><i style="width:${pr.pct * 100}%"></i></div>
+      <div class="between"><span>${nextLine}</span></div>
+      ${pr.next ? `<div class="chips"><span class="chip">${ICON.lock.replace('<svg', '<svg style="width:11px;height:11px;vertical-align:-1px"')} 승급 보상: ${esc(pr.next.perk)}</span></div>` : ''}</div>
+    <div class="trio"><div><div class="k">통장</div><div class="v gold num">${wonS(META.bank)}</div></div><div><div class="k">최고 순수익</div><div class="v num">${wonS(META.best)}</div></div><div><div class="k">도감</div><div class="v num">${dexCount(META)}<span style="color:var(--sub);font-size:12px"> / ${EVENTS.length}</span></div></div></div>
+    ${ng ? `<div class="card" data-go="shop"><div class="between"><span class="eyebrow" style="color:var(--amber)">다음 장비</span><span class="num">${wonS(Math.min(META.bank, ng.cost))} / ${wonS(ng.cost)}원</span></div>
+      <div class="gear" style="margin-top:10px"><div class="ic">${ICON[ng.id]}</div><div><div class="nm">${esc(ng.name)}</div><div class="sh">${esc(ng.short)}</div></div></div>
+      <div class="xpbar gold"><i style="width:${clamp(META.bank / ng.cost, 0, 1) * 100}%"></i></div></div>` : ''}
+    <button class="btn primary" data-do="again">${first ? '첫 출근하기' : '출근하기'}<small>${META.runs + 1}번째 밤 · 20:00 ~ 05:30 · 한 판 5~8분</small></button>
+    <div class="btnrow"><button class="btn" data-go="shop">장비 상점${buyable ? `<b>${buyable}개 구매 가능</b>` : ''}</button><button class="btn" data-go="dex">이벤트 도감<b class="num">${dexCount(META)} / ${EVENTS.length}</b></button><button class="btn" data-go="ranks">승급표<b>LV.${pr.idx + 1}</b></button></div>
+    ${META.history.length ? `<div class="card" style="margin-top:12px"><span class="eyebrow">최근 밤</span><div style="margin-top:6px">${META.history.slice(0, 4).map(h => `<div class="hist"><span class="gr ${h.grade}">${h.grade}</span><span>${h.n}번째 밤 · ${esc(h.title)}</span><span class="w num" style="color:${h.net < 0 ? 'var(--bad)' : 'var(--text)'}">${wonS(h.net)}원</span></div>`).join('')}</div></div>` : `<div class="card" style="margin-top:12px"><span class="eyebrow">처음이신가요</span><p style="font-size:14px;margin-top:6px">콜을 골라 손님 차를 몰아 드리고, 걸어서든 셔틀로든 다시 번화가로 돌아옵니다. 밤이 끝나면 번 돈은 통장에, 경험은 등급에 쌓입니다. 목표는 내 업체 간판.</p></div>`}
+    <div class="foot">시제품 v0.2 · 등장하는 앱·업체는 모두 가상입니다<br>© January Effect ${META.runs ? '· <button data-do="reset">기록 초기화</button>' : ''}</div>`;
+}
+function shopHtml() {
+  const rk = rankIndex(META);
+  return `<div class="topbar"><h2>장비 상점</h2><button class="back" data-go="${S && S.screen.kind === 'end' ? 'game' : 'lobby'}">돌아가기</button></div>
+    <div class="card"><div class="between"><span class="eyebrow" style="color:var(--amber)">통장</span><span class="num" style="font-size:22px;font-weight:800;color:var(--amber)">${wonS(META.bank)}원</span></div><div class="muted" style="margin-top:4px">매일 밤 순수익이 통장에 쌓입니다. 산 장비는 다음 밤부터 계속 적용됩니다.</div></div>
+    ${GEAR.map(g => { const st = gearState(META, g);
+      const btn = st === 'owned' ? '<button disabled>보유 중</button>' : st === 'locked' ? `<button disabled>${esc(RANKS[g.rank - 1].name)}부터</button>` : st === 'poor' ? `<button disabled>${wonS(g.cost - META.bank)}원 부족</button>` : `<button data-buy="${g.id}">구매</button>`;
+      return `<div class="card ${st}"><div class="gear"><div class="ic">${st === 'locked' ? ICON.lock : ICON[g.id]}</div><div style="flex:1"><div class="nm">${esc(g.name)}</div><div class="sh">${esc(g.short)}</div><div class="ds">${esc(g.desc)}</div>
+        <div class="buy"><span class="price num">${wonS(g.cost)}원</span>${btn}</div></div></div></div>`; }).join('')}`;
+}
+function dexHtml() {
+  const PH = { start: '출근길', precall: '콜 수락 직후', pickup: '손님 만남', ride: '운행 중', arrive: '도착', street: '거리·대기' };
+  const evs = EVENTS.slice().sort((a, b) => a.no - b.no), rare = EVENTS.filter(e => e.rare);
+  return `<div class="topbar"><h2>이벤트 도감</h2><button class="back" data-go="lobby">돌아가기</button></div>
+    <div class="card"><div class="between"><span>발견한 카드</span><span class="num"><b style="font-size:18px">${dexCount(META)}</b> / ${EVENTS.length}</span></div><div class="xpbar"><i style="width:${dexCount(META) / EVENTS.length * 100}%"></i></div>
+      <div class="between"><span>희귀 카드 <b class="num" style="color:var(--amber)">${rare.filter(e => META.seen[e.id]).length} / ${rare.length}</b></span><span>새 카드 1장마다 +${GAME.xp.newCard} XP</span></div></div>
+    <div class="dex">${evs.map(e => META.seen[e.id]
+      ? `<div class="dx ${e.rare ? 'rare' : ''}"><span class="n">No.${String(e.no).padStart(2, '0')}${e.rare ? ' · 희귀' : ''}</span><span class="t">${esc(e.title)}</span><span class="x num">${PH[e.phase]} · ${META.seen[e.id]}회</span></div>`
+      : `<div class="dx un"><span class="n">No.${String(e.no).padStart(2, '0')}</span><span class="t">?</span><span class="x">${PH[e.phase]}${e.rare ? ' · 희귀' : ''}</span></div>`).join('')}</div>
+    <div class="card" style="margin-top:14px"><div class="between"><span class="eyebrow">칭호</span><span class="num"><b>${TITLES.filter(t => META.titles[t.id]).length}</b> / ${TITLES.length}</span></div>
+      <div class="tchips" style="margin-top:10px">${TITLES.map(t => META.titles[t.id] ? `<span>${esc(t.name)}</span>` : '<span class="un">???</span>').join('')}</div></div>`;
+}
+function ranksHtml() {
+  const rk = rankIndex(META);
+  return `<div class="topbar"><h2>승급표</h2><button class="back" data-go="lobby">돌아가기</button></div>
+    ${RANKS.map((R, i) => `<div class="card ${i === rk ? 'owned' : i > rk ? 'locked' : ''}"><div class="rank">${emblem(i)}<div style="flex:1"><div class="lv">LV.${i + 1}${i === rk ? ' · 현재' : ''}</div><div class="nm">${esc(R.name)}</div><div class="muted" style="margin-top:3px">${esc(R.perk)}</div></div>
+      <div class="muted num" style="text-align:right;white-space:nowrap">${R.needGear ? '사무실<br>개업' : R.xp + ' XP'}</div></div>
+      <div class="between" style="margin-top:8px"><span>오늘 밤 목표</span><b class="num">${wonS(GAME.goals[i])}원</b></div></div>`).join('')}`;
+}
+
+// ---------- 그리기·입력 ----------
 function render() {
   renderHud();
-  const sc = S.screen;
-  let h = '';
-  if (S.flash) h += `<div class="flash">${esc(S.flash.text)}${S.flash.fx ? `<span class="fx">${esc(S.flash.fx)}</span>` : ''}</div>`;
-  if (sc.kind === 'end') h += endHtml();
-  else {
-    const tag = { intro: '출근 전', board: '콜 고르기', event: '이벤트', return: '복귀', home: '퇴근' }[sc.kind] || '';
-    h += `<div class="card"><span class="tag">${tag}</span><h2>${esc(sc.title)}</h2><p>${esc(sc.text)}</p></div>`;
+  const html = PAGE === 'lobby' ? lobbyHtml() : PAGE === 'shop' ? shopHtml() : PAGE === 'dex' ? dexHtml() : PAGE === 'ranks' ? ranksHtml() : gameHtml();
+  $('#view').innerHTML = `<div class="screen">${html}</div>`;
+  runCounters();
+}
+function go(page) { PAGE = page; render(); window.scrollTo(0, 0); }
+function startRun(seed) {
+  S = newGame(seed != null ? seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0, META);
+  REPORT = null; prev.money = null; go('game');
+}
+function finishIfEnded() {
+  if (!S || S.screen.kind !== 'end' || REPORT) return;
+  REPORT = applyRun(META, S.summary); save();
+}
+function doChoice(i, silent) {
+  const kindBefore = S.screen.kind;
+  const r = choose(S, i);
+  if (r === false) return;
+  if (r === 'restart') return startRun();
+  finishIfEnded();
+  if (silent) return;
+  if (S.screen.kind === 'event') vib(S.screen.rare ? [20, 40, 20, 40, 60] : 18); else vib(8);
+  render(); window.scrollTo(0, 0);
+  if (S.screen.kind === 'end') {
+    vib(S.summary.ending === 'normal' ? [15, 50, 15] : [120, 60, 120]);
+    if (REPORT.rankUp && !Q.noov) setTimeout(() => showPromo(REPORT), 1500);
   }
-  h += '<div class="opts">' + sc.options.map((o, i) =>
-    `<button class="opt ${o.primary ? 'primary' : ''}" data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}${o.sub ? `<span class="sub">${esc(o.sub)}</span>` : ''}</button>`).join('') + '</div>';
-  if (sc.kind === 'end') h += `<button class="opt" id="copy" style="margin-top:8px">결과 공유 텍스트 복사</button>` +
-    `<details><summary>오늘 밤 기록</summary><ol>${S.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>`;
-  $('#view').innerHTML = h;
-  document.querySelectorAll('button.opt[data-i]').forEach(b => b.onclick = () => {
-    const r = choose(S, Number(b.dataset.i));
-    if (r === 'restart') S = newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0);
-    render(); window.scrollTo(0, 0);
-  });
-  const cp = $('#copy'); if (cp) cp.onclick = copyShare;
 }
-function endHtml() {
-  const m = S.summary;
-  const endTxt = { normal: '무사히 퇴근했습니다.', suspend: '경고 3회. 배차가 정지되었습니다.', collapse: '체력이 바닥나 강제 퇴근했습니다.', mental: '멘탈이 바닥나 강제 퇴근했습니다.' }[m.ending];
-  const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
-  return `<div class="card"><span class="tag">정산</span><h2>오늘 밤 정산</h2><p>${endTxt} 귀가 ${fmtT(m.homeT)}</p>
-    <div class="titles">${m.titles.map(t => `<span class="title-badge">${esc(t.name)}</span>`).join('')}</div>
-    <div class="title-desc">${m.titles.map(t => esc(t.name + ': ' + t.desc)).join('<br>')}</div>
-    <div class="stats">
-      ${stat('순수익', won(m.net))}${stat('목표 달성', Math.round(m.net / GAME.goal * 100) + '%')}
-      ${stat('콜', m.calls + '건')}${stat('평점', '★' + m.rating.toFixed(1))}
-      ${stat('운행 시간', m.driveMin + '분')}${stat('공차 시간', m.idleMin + '분 (' + Math.round(m.idleRatio * 100) + '%)')}
-      ${stat('총 운임', won(m.gross))}${stat('수수료', won(m.fees))}
-      ${stat('이동비', won(m.moveSpent))}${stat('걸은 거리', m.walkedKm + 'km')}
-    </div>
-    <p class="muted">총 운임 − 수수료 − 이동비 − 각종 지출 − 일할 보험료 = 순수익</p></div>`;
+function showPromo(R) {
+  const rk = RANKS[R.after], gears = R.newGear.map(id => GEAR.find(g => g.id === id).name);
+  const ov = $('#overlay');
+  ov.innerHTML = `<div class="promo"><div class="up">승급</div>${emblem(R.after)}<div class="nm">${esc(rk.name)}</div><div class="muted">${esc(RANKS[R.before].name)} → LV.${R.after + 1}</div>
+    <div class="pk">${esc(rk.perk)}<br>오늘 밤 목표가 ${wonS(GAME.goals[R.after])}원으로 오릅니다.</div>
+    <button class="btn primary" data-close>좋았어</button></div>`;
+  ov.hidden = false; vib([30, 60, 30, 60, 120]);
 }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 1800); }
-function copyShare() {
-  const txt = shareText(S);
+function share() {
+  const txt = shareText(S, META);
   const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); toast('복사했습니다'); } catch (e) { toast('복사 실패: 길게 눌러 직접 복사해 주세요'); } ta.remove(); };
-  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => toast('복사했습니다'), fallback);
+    try { document.execCommand('copy'); toast('결과를 복사했습니다'); } catch (e) { toast('복사 실패: 화면을 캡처해 주세요'); } ta.remove(); };
+  if (navigator.share) navigator.share({ text: txt }).catch(() => {});
+  else if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => toast('결과를 복사했습니다'), fallback);
   else fallback();
 }
-// 테스트용: index.html#auto=N 이면 첫 번째 가능한 선택지로 N번 자동 진행
-(function () {
-  const m = location.hash.match(/auto=(\d+)/);
-  if (!m) return;
-  for (let k = 0; k < Number(m[1]) && S.screen.kind !== 'end'; k++) {
-    const i = S.screen.options.findIndex(o => !o.disabled);
-    choose(S, i);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-i],[data-go],[data-do],[data-buy],[data-close]');
+  if (!b || b.disabled) return;
+  if (b.dataset.close != null) { $('#overlay').hidden = true; return; }
+  if (b.dataset.i != null) return doChoice(Number(b.dataset.i));
+  if (b.dataset.go) return go(b.dataset.go);
+  if (b.dataset.buy) {
+    if (buyGear(META, b.dataset.buy)) { save(); vib([20, 40, 40]); toast(GEAR.find(g => g.id === b.dataset.buy).name + ' 구매 완료'); render(); }
+    return;
   }
+  const d = b.dataset.do;
+  if (d === 'again') startRun();
+  else if (d === 'share') share();
+  else if (d === 'reset') { if (confirm('등급·통장·도감 기록을 모두 지울까요?')) { META = newMeta(); S = null; save(); go('lobby'); } }
+});
+
+// 테스트·스크린샷용 해시: #seed=N &auto=N(N번 자동 선택) &until=board|event|return|home|end(&nth=K &rare) &quit=분 &page=shop|dex|ranks &demo &nosave &noov &noanim
+(function () {
+  if (Q.auto == null && !Q.until) { if (Q.page) PAGE = Q.page; return; }
+  startRun(Q.seed != null ? Number(Q.seed) : undefined);
+  let n = 0, hits = 0;
+  const quitT = Number(Q.quit || 430), nth = Number(Q.nth || 1);
+  while (S.screen.kind !== 'end' && n++ < 500) {
+    if (Q.until && S.screen.kind === Q.until && (!Q.rare || S.screen.rare) && ++hits >= nth) break;
+    if (!Q.until && n > Number(Q.auto)) break;
+    const o = S.screen.options; let i = -1;
+    if (S.screen.kind === 'board') {
+      if (S.t > quitT) i = o.findIndex(x => x.act.t === 'quit');
+      if (i < 0) i = o.findIndex(x => x.act.t === 'call');
+      if (i < 0) i = o.findIndex(x => x.act.t === 'wait');
+    } else i = o.findIndex(x => !x.disabled && x.act.t !== 'back' && x.mode !== 'taxi');
+    if (i < 0) i = o.findIndex(x => !x.disabled);
+    doChoice(i, true);
+  }
+  prev.money = null;
+  if (S.screen.kind === 'end' && REPORT && REPORT.rankUp && !Q.noov) setTimeout(() => showPromo(REPORT), 300);
+  if (Q.page) PAGE = Q.page;
 })();
 render();
 </script>
