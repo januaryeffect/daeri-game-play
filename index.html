@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1424">
+<title>막콜 잡으면 퇴근 (시제품)</title>
+<style>
+  :root {
+    --bg: #0f1424; --card: #1a2138; --card2: #222b47; --text: #eef1f8; --sub: #9aa4c0;
+    --accent: #ffc94d; --good: #5fd38d; --bad: #ff6b6b; --line: #2e3858;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    -webkit-text-size-adjust: 100%; }
+  #app { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(15,20,36,.96); backdrop-filter: blur(6px);
+    padding: 10px 14px 8px; border-bottom: 1px solid var(--line); }
+  .row1 { display: flex; justify-content: space-between; align-items: baseline; }
+  .clock { font-size: 26px; font-weight: 800; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .money { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .loc { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 8px; font-size: 12px; }
+  .bar { display: flex; align-items: center; gap: 6px; }
+  .bar .lbl { width: 30px; color: var(--sub); }
+  .bar .track { flex: 1; height: 8px; background: #2a3352; border-radius: 4px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 4px; transition: width .3s; }
+  .bar .val { width: 62px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  main { flex: 1; padding: 14px; }
+  .flash { background: #1d2a3f; border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 12px;
+    margin-bottom: 12px; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+  .flash .fx { display: block; margin-top: 4px; font-size: 13px; color: var(--sub); }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 8px; font-size: 19px; }
+  .card .tag { display: inline-block; font-size: 11px; color: var(--bg); background: var(--accent);
+    border-radius: 10px; padding: 2px 8px; margin-bottom: 8px; font-weight: 700; }
+  .card p { margin: 0; line-height: 1.6; font-size: 15px; white-space: pre-line; }
+  .opts { display: flex; flex-direction: column; gap: 8px; }
+  button.opt { text-align: left; width: 100%; border: 1px solid var(--line); background: var(--card2); color: var(--text);
+    border-radius: 12px; padding: 12px 14px; font-size: 15px; font-family: inherit; line-height: 1.4; cursor: pointer; }
+  button.opt:active { transform: scale(.98); background: #2b3658; }
+  button.opt .sub { display: block; font-size: 12.5px; color: var(--sub); margin-top: 3px; white-space: pre-line; }
+  button.opt.primary { border-color: var(--accent); }
+  button.opt:disabled { opacity: .4; }
+  .chip { display: inline-block; font-size: 11px; border: 1px solid var(--accent); color: var(--accent);
+    border-radius: 8px; padding: 0 6px; margin-left: 4px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .stat { background: var(--card2); border-radius: 10px; padding: 10px; }
+  .stat .k { font-size: 12px; color: var(--sub); }
+  .stat .v { font-size: 18px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .titles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .title-badge { background: var(--accent); color: var(--bg); font-weight: 800; border-radius: 16px; padding: 5px 12px; font-size: 14px; }
+  .title-desc { font-size: 13px; color: var(--sub); line-height: 1.5; }
+  details { margin-top: 14px; color: var(--sub); font-size: 13px; }
+  details ol { padding-left: 20px; line-height: 1.6; }
+  .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #000c; color: #fff;
+    padding: 10px 16px; border-radius: 20px; font-size: 14px; display: none; z-index: 10; }
+  .muted { color: var(--sub); font-size: 13px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud"></header>
+  <main id="view"></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- ===================== 데이터 (Swift 이전 시 그대로 구조체/JSON으로 옮김) ===================== -->
+<script id="game-data">
+// 시간 단위: 20:00 기준 경과 분. 570 = 05:30
+const GAME = {
+  title: '막콜 잡으면 퇴근',
+  shiftEnd: 570,        // 05:30 근무 끝
+  lastTrain: 270,       // 00:30 막차
+  firstTrain: 550,      // 05:10 첫차
+  shuttleStart: 270, shuttleEnd: 510, // 반딧불 셔틀 00:30~04:30
+  goal: 150000,         // 오늘 밤 목표 순수익
+  commission: 0.2,      // 달무리 수수료 20%
+  dailyFee: 6000,       // 프로그램 사용료·보험료 일할
+  start: { hp: 100, mental: 80, rating: 4.5 },
+};
+
+// hub: 3 대형 번화가, 2 번화가, 1 주거지, 0 외곽 산업단지(대중교통·킥보드 거의 없음)
+const REGIONS = [
+  { id: 'gangnam',   name: '강남',   x: 0,   y: 0,   hub: 3, kick: true },
+  { id: 'hongdae',   name: '홍대',   x: -11, y: 6,   hub: 3, kick: true },
+  { id: 'jongno',    name: '종로',   x: -3,  y: 10,  hub: 2, kick: true },
+  { id: 'yeouido',   name: '여의도', x: -9,  y: 2,   hub: 2, kick: true },
+  { id: 'jamsil',    name: '잠실',   x: 8,   y: 1,   hub: 2, kick: true },
+  { id: 'kondae',    name: '건대',   x: 5,   y: 5,   hub: 2, kick: true },
+  { id: 'nowon',     name: '노원',   x: 5,   y: 19,  hub: 1, kick: true },
+  { id: 'ilsan',     name: '일산',   x: -24, y: 15,  hub: 1, kick: true },
+  { id: 'bundang',   name: '분당',   x: 3,   y: -14, hub: 1, kick: true },
+  { id: 'suwon',     name: '수원',   x: -2,  y: -30, hub: 1, kick: true },
+  { id: 'incheon',   name: '인천',   x: -30, y: -2,  hub: 1, kick: true },
+  { id: 'uijeongbu', name: '의정부', x: 3,   y: 28,  hub: 1, kick: true },
+  { id: 'hanam',     name: '하남',   x: 15,  y: 3,   hub: 1, kick: true },
+  { id: 'sandan',    name: '서해 산업단지', x: -28, y: -20, hub: 0, kick: false },
+];
+const HOME_CANDIDATES = ['nowon', 'ilsan', 'bundang', 'suwon', 'incheon', 'uijeongbu', 'hanam'];
+
+// 콜 특이사항. p: 콜 하나에 붙을 확률, fareMul/fareAdd: 운임 보정
+const CALL_TAGS = [
+  { id: 'drunk',  label: '만취 손님',        p: 0.10, fareMul: 1.0, fareAdd: 0 },
+  { id: 'import', label: '외제차',           p: 0.06, fareMul: 1.1, fareAdd: 0 },
+  { id: 'stops',  label: '경유 요청',        p: 0.06, fareMul: 1.0, fareAdd: 5000 },
+  { id: 'wait',   label: '"20분만 기다려요"', p: 0.04, fareMul: 1.0, fareAdd: 0 },
+  { id: 'manual', label: '수동변속기',       p: 0.03, fareMul: 1.3, fareAdd: 0 },
+  { id: 'group',  label: '일행 많음',        p: 0.03, fareMul: 1.0, fareAdd: 3000 },
+  { id: 'prank',  label: '장난콜 잦은 동네', p: 0.04, fareMul: 1.35, fareAdd: 0 },
+];
+
+// 이벤트 카드. phase: precall(콜 수락 직후) / pickup(손님 만남) / ride(운행 중) / arrive(도착) / street(내린 뒤·대기 중) / start(출근)
+// cond: tag(이 특이사항 콜에서만) tagBoost(이 특이사항이면 가중치 x5) minT/maxT(시각) maxHub/minDestKm/flag/chainOnly
+// choice.need: { mental: n } 멘탈이 n 미만이면 잠김 / { flag: 'x' } 아이템 필요
+// outcome.fx: money hp rating time warn mental (time은 흘러간 분)
+//   특수: cancel(콜 취소) fareAdd/fareMul(이번 운임 보정) flag(획득) chain(이어지는 카드) quit(퇴근 화면)
+//         moveHub(가까운 번화가로 이동) homeCall(집 방향 콜 생성, 운임) waitUntil(그 시각까지 대기) weather
+const EVENTS = [
+  { id: 'cancel_arrival', no: 1, phase: 'pickup', weight: 3, title: '도착 직전 취소',
+    text: '손님 위치까지 숨차게 뛰어왔다. 전화를 거는 순간 화면에 "고객 취소"가 뜬다. 바람이 유난히 차다.',
+    choices: [
+      { label: '취소비 받고 조용히 다음 콜 대기', outcomes: [{ p: 1, text: '취소비 3,000원. 마음은 3만 원어치 상했다.', fx: { cancel: true, money: 3000, time: 10, mental: -5 } }] },
+      { label: '손님에게 전화해 본다', outcomes: [
+        { p: 0.5, text: '"앗 손가락이 미끄러졌어요, 다시 부를게요!" 운행 재개.', fx: { time: 5, mental: 3 } },
+        { p: 0.5, text: '"아 그냥 택시 탔어요." 뚝.', fx: { cancel: true, time: 5, mental: -15 } } ] },
+      { label: '근처 편의점에서 컵라면', outcomes: [{ p: 1, text: '국물이 위로가 된다. 콜은 날아갔지만.', fx: { cancel: true, hp: 10, money: -2000, time: 15, mental: 3 } }] },
+    ] },
+  { id: 'double_dispatch', no: 2, phase: 'pickup', weight: 2, title: '이중배차의 저주',
+    text: '도착해 보니 다른 기사님이 이미 손님과 출발 준비 중이다. 서로 화면을 보여 주며 어색한 미소.',
+    choices: [
+      { label: '쿨하게 양보한다', outcomes: [{ p: 1, text: '"수고하세요!" 동료애 +1. 지갑은 그대로.', fx: { cancel: true, time: 10, mental: 5, rating: 0.05 } }] },
+      { label: '부엉이 상황실에 전화', outcomes: [{ p: 1, text: '통화 대기음을 30분 감상한 끝에 "시스템 오류" 처리. 경고는 없다.', fx: { cancel: true, time: 30, mental: -8 } }] },
+      { label: '먼저 잡은 사람이 임자! 버틴다', outcomes: [
+        { p: 0.5, text: '결국 내가 모셨다. 상대 기사님이 신고했다는 소문이…', fx: { warn: 1, mental: -5 } },
+        { p: 0.5, text: '손님이 상대 기사님 차 키를 이미 건넸다.', fx: { cancel: true, warn: 1, time: 10, mental: -10 } } ] },
+    ] },
+  { id: 'last_call', no: 4, phase: 'street', weight: 4, cond: { minT: 390 }, title: '막콜 한 장 더?',
+    text: '새벽 2시 반이 넘었다. 다리는 납덩이인데 화면에 "집 방향 3.5만원"이 떴다. "잠보다 막콜"이라던 선배 말이 맴돈다.',
+    choices: [
+      { label: '잡는다 (집 방향 콜이 목록에 추가)', outcomes: [{ p: 1, text: '막콜 확보. 집이 가까워진다.', fx: { homeCall: 35000, mental: 5 } }] },
+      { label: '오늘은 여기까지, 퇴근한다', outcomes: [{ p: 1, text: '현명한 선택일지도.', fx: { hp: 10, mental: 5, quit: true } }] },
+      { label: '조금 더 버티면 더 비싼 막콜이 뜰지도', need: { mental: 30 }, outcomes: [
+        { p: 0.4, text: '집 방향 5만원! 버틴 보람이 있다.', fx: { time: 20, homeCall: 50000 } },
+        { p: 0.6, text: '30분 동안 새로고침만 했다. 아까 그 콜은 누가 채 갔다.', fx: { time: 30, mental: -12, hp: -5 } } ] },
+    ] },
+  { id: 'first_train', no: 5, phase: 'street', weight: 6, cond: { minT: 330, maxT: 480, maxHub: 0 }, title: '첫차까지 3시간',
+    text: '외곽 산업단지에 손님을 내려 드렸다. 지도엔 버스도, 콜도, 택시도 없다. 첫차는 5시 10분.',
+    choices: [
+      { label: '24시간 패스트푸드점에서 버틴다', outcomes: [{ p: 1, text: '감자튀김 하나로 첫차까지. 오늘 근무는 사실상 끝.', fx: { money: -5000, hp: 5, waitUntil: 550 } }] },
+      { label: '택시 불러 시내로 (할증)', outcomes: [{ p: 1, text: '미터기가 내 운임보다 빨리 오른다.', fx: { money: -38000, time: 35, moveHub: true, mental: -10 } }] },
+      { label: '걸어서 큰길까지 간다', need: { mental: 20 }, outcomes: [
+        { p: 0.3, text: '걷다가 공장 앞에서 짧은 콜 하나 득템! 시내 방향이다.', fx: { hp: -25, time: 70, money: 16000, moveHub: true, mental: 10 } },
+        { p: 0.7, text: '한 시간 반 걸었다. 다리가 내 것이 아닌 것 같다.', fx: { hp: -30, time: 90, moveHub: true, mental: -5 } } ] },
+    ] },
+  { id: 'moved_pickup', no: 6, phase: 'pickup', weight: 2, title: '뚜벅이의 한계',
+    text: '손님이 문자로 출발지를 바꿨다. "아 저 2.4km 떨어진 다른 건물이에요~" 킥보드 동료들은 이미 출발했다.',
+    choices: [
+      { label: '걷는다', outcomes: [{ p: 1, text: '튼튼한 두 다리, 오늘도 일한다.', fx: { time: 30, hp: -10, walkKm: 2.4 } }] },
+      { label: '밤토끼카 공유 킥보드', outcomes: [
+        { p: 0.9, text: '찬바람 맞으며 슝.', fx: { money: -4000, time: 10 } },
+        { p: 0.1, text: '보도블록 턱에서 휘청. 무릎이 아프다.', fx: { money: -4000, time: 15, hp: -15 } } ] },
+      { label: '정중히 취소 요청 (출발지 변경 사유)', outcomes: [{ p: 1, text: '정상 사유라 경고는 없다. 시간만 날렸다.', fx: { cancel: true, time: 5, mental: -5 } }] },
+    ] },
+  { id: 'wheel_rent', no: 7, phase: 'street', weight: 2, cond: { maxT: 300 }, title: '장비 업그레이드 상점',
+    text: '단톡방에 "전동휠 오늘 하루 빌려 드림, 3만 원"이라는 글이 올라왔다. 마음이 흔들린다.',
+    choices: [
+      { label: '빌린다 (오늘 이동 빨라짐)', outcomes: [{ p: 1, text: '전동휠 획득! 복귀·이동이 확 빨라진다. 대신 버스는 못 탄다.', fx: { money: -30000, flag: 'wheel', mental: 10 } }] },
+      { label: '사진만 저장해 둔다', outcomes: [{ p: 1, text: '언젠가는…', fx: { time: 5, mental: -3 } }] },
+      { label: '아직은 뚜벅이의 자존심', outcomes: [{ p: 1, text: '두 다리는 배터리가 안 닳는다(체력은 닳는다).', fx: { mental: 3 } }] },
+    ] },
+  { id: 'wheel_bus', no: 8, phase: 'street', weight: 6, cond: { flag: 'wheel', minT: 270 }, title: '휠은 버스 못 타요',
+    text: '전동휠을 들고 셔틀에 오르려는데 기사님이 고개를 젓는다. 새벽 영하 7도.',
+    choices: [
+      { label: '사정해 본다', outcomes: [
+        { p: 0.4, text: '"구석에 꼭 붙들고 있어요." 탑승 성공.', fx: { time: 20, mental: 5 } },
+        { p: 0.6, text: '거절. 셔틀 꽁무니만 바라봤다.', fx: { time: 10, mental: -10, hp: -5 } } ] },
+      { label: '휠 타고 간다', outcomes: [{ p: 1, text: '얼굴이 얼었다. 그래도 빠르다.', fx: { hp: -15, time: 15 } }] },
+      { label: '택시에 실어 달라고 한다', outcomes: [{ p: 1, text: '트렁크 열어 주신 택시 기사님께 감사.', fx: { money: -18000, time: 15 } }] },
+    ] },
+  { id: 'vomit', no: 9, phase: 'ride', weight: 1, cond: { tagBoost: 'drunk' }, title: '조수석의 불길한 소리',
+    text: '출발 10분 만에 조수석에서 불길한 소리가 들린다. "기사님… 잠깐만…"',
+    choices: [
+      { label: '갓길에 급정거', outcomes: [{ p: 1, text: '센스 있는 기사님 인정. 차도 무사.', fx: { time: 10, rating: 0.1 } }] },
+      { label: '창문부터 연다', outcomes: [
+        { p: 0.5, text: '바깥 공기가 모두를 살렸다.', fx: { mental: 5 } },
+        { p: 0.5, text: '한발 늦었다. 손님 차지만 내 마음이 젖었다.', fx: { mental: -20, time: 10 } } ] },
+      { label: '못 들은 척 직진', outcomes: [{ p: 1, text: '대참사. 별점도 같이 쏟아졌다.', fx: { rating: -0.3, mental: -25 } }] },
+    ] },
+  { id: 'history', no: 10, phase: 'ride', weight: 3, title: '역사 강의 손님',
+    text: '"기사님, 조선 후기 세금 제도 아세요?"로 시작한 강의가 40분째다. 도착까지 20분 남았다.',
+    choices: [
+      { label: '열심히 맞장구', need: { mental: 20 }, outcomes: [
+        { p: 0.8, text: '삼정의 문란까지 완강. 손님 만족도 최고.', fx: { rating: 0.2, mental: -10 } },
+        { p: 0.2, text: '"기사님 같은 분 처음이야" 팁 1만 원!', fx: { rating: 0.2, mental: -5, money: 10000 } } ] },
+      { label: '조용히 라디오 볼륨 업', outcomes: [{ p: 1, text: '손님 표정이 살짝 서운하다.', fx: { rating: -0.1, mental: 5 } }] },
+      { label: '"저도 사학과 나왔는데요…" (아님)', outcomes: [
+        { p: 0.7, text: '대화가 훈훈하게 끝났다.', fx: { rating: 0.3 } },
+        { p: 0.3, text: '질문 폭탄. "그럼 균역법은?" 식은땀.', fx: { rating: 0.1, mental: -20 } } ] },
+    ] },
+  { id: 'overload', no: 11, phase: 'pickup', weight: 1, cond: { tag: 'group' }, title: '몇 명 타세요?',
+    text: '시장 앞, SUV에 일행이 우르르 탄다. 세어 보니 8명. "기사님 괜찮죠? 다들 가까워요~"',
+    choices: [
+      { label: '정원 초과는 안 됩니다', outcomes: [
+        { p: 0.6, text: '투덜거리던 일행이 결국 택시를 나눠 탔다. 원칙 지킨 나, 칭찬해.', fx: { cancel: true, mental: 5, time: 5 } },
+        { p: 0.4, text: '"아 진짜 깐깐하네" 하며 앱에서 기사 사유로 신고했다.', fx: { cancel: true, warn: 1, mental: -5, time: 5 } } ] },
+      { label: '"두 분만 다른 차로 가시면…" 협상', outcomes: [
+        { p: 0.5, text: '협상 성공! 정원대로 출발.', fx: { time: 5 } },
+        { p: 0.5, text: '"그냥 다른 기사 부를게요."', fx: { cancel: true, time: 5, mental: -5 } } ] },
+      { label: '태운다', outcomes: [
+        { p: 0.5, text: '뒷자리 합창단과 함께 출발. 웃돈 1.5만 원, 대신 귀가 아프다.', fx: { fareAdd: 15000, mental: -10 } },
+        { p: 0.5, text: '하필 검문. 정원 초과로 30분 붙잡혔다.', fx: { time: 30, warn: 1, mental: -15, cancel: true } } ] },
+    ] },
+  { id: 'stops', no: 12, phase: 'ride', weight: 1, cond: { tag: 'stops' }, title: '경유 세 번, 출발지 빽',
+    text: '"잠깐 친구 내려주고, 편의점 들르고, 아 지갑 두고 왔다 다시 출발지로." 미터기는 없다.',
+    choices: [
+      { label: '경유비를 정중히 요청한다', outcomes: [{ p: 1, text: '"그래요 뭐." 받을 건 받았다.', fx: { fareAdd: 15000, rating: -0.1, time: 35 } }] },
+      { label: '그냥 웃으며 다 들러 준다', outcomes: [{ p: 1, text: '천사 기사님. 별점은 오를지도.', fx: { time: 40, rating: 0.2, mental: -5 } }] },
+      { label: '"가는 길이니 5천 원만 주세요"', outcomes: [{ p: 1, text: '서로 기분 좋은 타협.', fx: { fareAdd: 5000, time: 35 } }] },
+    ] },
+  { id: 'endless_wait', no: 13, phase: 'pickup', weight: 1, cond: { tag: 'wait' }, title: '무한 대기',
+    text: '업소 앞 손님이 "20분만요"라고 한 지 1시간째. 그 사이 근처에 꿀콜이 세 개 지나갔다.',
+    choices: [
+      { label: '계속 기다린다 (대기료 받기)', outcomes: [{ p: 1, text: '결국 나왔다. 대기료 1.2만 원 추가.', fx: { time: 60, fareAdd: 12000, mental: -10 } }] },
+      { label: '취소하고 다른 콜', outcomes: [{ p: 1, text: '기사 취소 처리. 경고 게이지가 오른다.', fx: { cancel: true, warn: 1, time: 20 } }] },
+      { label: '상황실에 대기료 협상 요청', outcomes: [
+        { p: 0.5, text: '대기료 확정! 그리고 마침 손님 등장.', fx: { time: 35, fareAdd: 12000 } },
+        { p: 0.5, text: '상황실 연결 안 됨. 그냥 기다렸다.', fx: { time: 50, mental: -12 } } ] },
+    ] },
+  { id: 'parking', no: 14, phase: 'arrive', weight: 3, title: '주차는 지옥',
+    text: '손님 아파트 지하 3층. 기둥과 벽 사이 칸 하나만 남았다. 손님은 이미 잠들었다.',
+    choices: [
+      { label: '정성껏 넣는다', outcomes: [
+        { p: 0.8, text: '한 번에 쏙. 스스로에게 박수.', fx: { time: 10, mental: 5 } },
+        { p: 0.2, text: '"콕." 기둥이 범퍼에 인사했다.', fx: { time: 10, chain: 'bumper' } } ] },
+      { label: '손님을 깨워 직접 하시라고 한다', outcomes: [{ p: 1, text: '안전 제일. 손님은 짜증.', fx: { rating: -0.2, time: 5 } }] },
+      { label: '지상 방문자 주차장에 댄다', outcomes: [
+        { p: 0.7, text: '깔끔하게 마무리.', fx: { time: 3 } },
+        { p: 0.3, text: '다음 날 "왜 밖에 댔냐" 민원.', fx: { time: 3, rating: -0.4 } } ] },
+    ] },
+  { id: 'bumper', no: 15, phase: 'arrive', weight: 0.4, title: '범퍼 콕, 합의냐 보험이냐',
+    text: '후진하다 "콕". 상대 차주가 "보험 처리하면 귀찮으니 현금 15만 원으로 끝내죠"라고 한다.',
+    choices: [
+      { label: '현금으로 합의', outcomes: [{ p: 1, text: '오늘 번 돈이 바람처럼 사라졌다.', fx: { money: -150000, mental: -15 } }] },
+      { label: '대리 보험으로 처리 (자기부담금)', outcomes: [{ p: 1, text: '자기부담금 5만 원. 보험 들어 두길 잘했다.', fx: { money: -50000, time: 30, mental: -5 } }] },
+      { label: '블랙박스부터 확인하자고 한다', outcomes: [
+        { p: 0.5, text: '영상 확인 결과 상대 과실! 정의 구현.', fx: { time: 30, mental: 15 } },
+        { p: 0.5, text: '경찰 조사까지 2시간. 결국 보험 처리.', fx: { time: 120, money: -50000, mental: -15 } } ] },
+    ] },
+  { id: 'no_blackbox', no: 16, phase: 'street', weight: 1, title: '블랙박스 없는 손님 차',
+    text: '아까 손님에게서 전화가 온다. "차가 긁혔는데요?" 손님 차 블랙박스엔 메모리 카드가 없었다.',
+    choices: [
+      { label: '바디캠 영상을 보낸다', need: { flag: 'bodycam' }, outcomes: [{ p: 1, text: '깨끗한 영상. 혐의 해소! 꿀팁 들은 보람.', fx: { time: 5, mental: 15 } }] },
+      { label: '억울하지만 소액 배상', outcomes: [{ p: 1, text: '5만 원으로 끝냈다. 억울함은 무료로 남았다.', fx: { money: -50000, mental: -15, time: 10 } }] },
+      { label: '"신고하세요. 저 안 긁었습니다"', outcomes: [
+        { p: 0.6, text: '조용해졌다. 무혐의.', fx: { time: 30, mental: 5 } },
+        { p: 0.4, text: '서류 싸움 끝에 10만 원 배상.', fx: { time: 40, money: -100000, mental: -20 } } ] },
+    ] },
+  { id: 'fraud', no: 17, phase: 'ride', weight: 0.4, title: '보험사기 의심 손님',
+    text: '신호 대기 중 뒷차가 살짝 닿았다. 그런데 내 손님이 갑자기 목을 잡는다. "아이고…"',
+    choices: [
+      { label: '경찰을 부른다', outcomes: [
+        { p: 0.7, text: '블박 확인 결과 손님 연기 대상 수상 실패. 사건 종료.', fx: { time: 60, mental: 15 } },
+        { p: 0.3, text: '애매하게 끝났다. 한 시간만 날렸다.', fx: { time: 60, mental: -10 } } ] },
+      { label: '대리 회사에 넘긴다', outcomes: [{ p: 1, text: '회사가 처리해 준단다. 대신 "사고 이력" 경고 1.', fx: { warn: 1, time: 15 } }] },
+      { label: '소액 합의로 끝낸다', outcomes: [{ p: 1, text: '10만 원. 오늘 밤 최고 연기는 손님 차지.', fx: { money: -100000, mental: -10, time: 20 } }] },
+    ] },
+  { id: 'manual', no: 18, phase: 'pickup', weight: 1, cond: { tag: 'manual' }, title: '수동변속기 등장',
+    text: '문을 여니 클러치 페달이 반갑게 인사한다. 면허 시험 이후 처음 보는 녀석이다.',
+    choices: [
+      { label: '도전한다', outcomes: [
+        { p: 0.8, text: '몸이 기억하고 있었다! 긴장해서 어깨가 뻐근하다.', fx: { hp: -15 } },
+        { p: 0.2, text: '출발하자마자 시동 꺼짐. 손님의 한숨.', fx: { hp: -15, mental: -10, rating: -0.1 } } ] },
+      { label: '못 한다고 거절', outcomes: [{ p: 1, text: '기사 사유 취소. 경고 1.', fx: { cancel: true, warn: 1 } }] },
+      { label: '"수동 추가금 2만 원" 협상', outcomes: [
+        { p: 0.5, text: '"그래요, 제가 수동만 고집해서." 협상 성공!', fx: { fareAdd: 20000, hp: -15 } },
+        { p: 0.5, text: '손님이 다른 기사를 부른다. 경고는 없다.', fx: { cancel: true, time: 5, mental: -5 } } ] },
+    ] },
+  { id: 'luxury', no: 19, phase: 'ride', weight: 0.5, cond: { tagBoost: 'import' }, title: '억대 세단의 무게',
+    text: '수억 원짜리 세단 키를 받았다. 손님은 뒷좌석에서 "천천히요"라고만 말한다. 손에 땀이 난다.',
+    choices: [
+      { label: '교과서 정속 주행', outcomes: [
+        { p: 0.7, text: '무사 도착. 긴장해서 체력이 녹았다.', fx: { hp: -12, rating: 0.3 } },
+        { p: 0.3, text: '"편하게 왔어요." 팁 5만 원!', fx: { hp: -12, rating: 0.3, money: 50000, mental: 15 } } ] },
+      { label: '평소처럼 간다', outcomes: [
+        { p: 0.9, text: '차가 좋긴 좋다.', fx: { mental: 5 } },
+        { p: 0.1, text: '골목 연석에 휠이 "끼익".', fx: { chain: 'bumper' } } ] },
+      { label: '마사지 시트 버튼을 슬쩍 눌러 본다', outcomes: [{ p: 1, text: '등이 녹는다. 손님 눈빛은 차갑다.', fx: { mental: 10, hp: 5, rating: -0.2 } }] },
+    ] },
+  { id: 'old_navi', no: 20, phase: 'ride', weight: 2, cond: { minDestKm: 15 }, title: '순정 내비의 배신',
+    text: '손님이 순정 내비에 목적지를 찍어 놨는데, 2년 전 지도다. 지금 논 한가운데다.',
+    choices: [
+      { label: '폰 내비로 갈아탄다', outcomes: [
+        { p: 0.7, text: '현대 문명 만세.', fx: { time: 5 } },
+        { p: 0.3, text: '금속 선팅 때문에 GPS가 먹통. 한참 헤맸다.', fx: { time: 20, mental: -8 } } ] },
+      { label: '손님을 깨워 길을 묻는다', outcomes: [
+        { p: 0.5, text: '"아 거기서 우회전이요." 해결.', fx: { rating: -0.1, time: 3 } },
+        { p: 0.5, text: '손님도 모른다. 둘이 같이 헤맸다.', fx: { rating: -0.1, time: 15 } } ] },
+      { label: '감으로 간다', outcomes: [
+        { p: 0.1, text: '지름길 발견! 내 안의 내비가 깨어났다.', fx: { time: -5, rating: 0.2, mental: 10 } },
+        { p: 0.9, text: '감은 틀렸다.', fx: { time: 25, mental: -5 } } ] },
+    ] },
+  { id: 'prank', no: 21, phase: 'precall', weight: 1, cond: { tag: 'prank' }, title: '장난콜 성지',
+    text: '이 동네에서만 오늘 장난콜 세 번. 네 번째 콜이 또 같은 동네다. 단가는 꽤 좋다.',
+    choices: [
+      { label: '믿고 간다', outcomes: [
+        { p: 0.5, text: '진짜 손님이다! 의심해서 죄송합니다.', fx: {} },
+        { p: 0.5, text: '도착하니 아무도 없다. 전화도 꺼져 있다.', fx: { cancel: true, time: 20, mental: -15, hp: -5 } } ] },
+      { label: '패스한다', outcomes: [{ p: 1, text: '안전 제일. 콜 목록으로 돌아간다.', fx: { cancel: true } }] },
+      { label: '출발 전에 손님에게 먼저 전화', outcomes: [
+        { p: 0.5, text: '"네 기사님 기다릴게요~" 진짜 손님. 출발!', fx: { time: 3 } },
+        { p: 0.5, text: '없는 번호. 3분 만에 걸러냈다.', fx: { cancel: true, time: 3, mental: 3 } } ] },
+    ] },
+  { id: 'no_calls', no: 22, phase: 'street', weight: 3, cond: { maxHub: 1, minT: 180 }, title: '콜 0개의 밤',
+    text: '갑자기 추워진 밤. 지도가 한 시간째 텅 비었다. 단톡방엔 "오늘 콜 없네요"만 줄줄이.',
+    choices: [
+      { label: '택시 타고 번화가로', outcomes: [{ p: 1, text: '콜이 있는 곳으로 간다.', fx: { money: -15000, time: 25, moveHub: true } }] },
+      { label: '일찍 퇴근한다', outcomes: [{ p: 1, text: '오늘은 날이 아니다.', fx: { hp: 10, quit: true } }] },
+      { label: '단톡방 수다로 버틴다', outcomes: [{ p: 1, text: '"다들 힘내요" 한마디에 힘이 난다.', fx: { mental: 15, time: 20 } }] },
+    ] },
+  { id: 'first_snow', no: 23, phase: 'start', weight: 1, title: '첫눈과 단가',
+    text: '출근길에 첫눈이 펑펑. 모두가 대리를 부르고 단가가 치솟는다. 하지만 길은 빙판이다.',
+    choices: [
+      { label: '출격한다 (운임 +40%, 체력 소모 증가)', outcomes: [{ p: 1, text: '눈 오는 날은 대목. 조심 또 조심.', fx: { weather: 'snow' } }] },
+      { label: '두 시간 관망 후 출근', outcomes: [{ p: 1, text: '눈이 그치길 기다렸다. 놓친 돈이 아른거린다.', fx: { time: 120, hp: 10, mental: -10 } }] },
+    ] },
+  { id: 'big_tip', no: 24, phase: 'arrive', weight: 0.6, cond: { minDestKm: 20 }, title: '팁 10만 원',
+    text: '외곽까지 온 콜. 내리던 손님이 "고생했어요" 하며 접힌 지폐를 건넨다. 펴 보니 10만 원.',
+    choices: [
+      { label: '감사히 받는다', outcomes: [{ p: 1, text: '오늘 밤의 산타. 단톡방에 자랑할 거리 생김.', fx: { money: 100000, mental: 30 } }] },
+      { label: '"너무 많아요" 사양한다', outcomes: [
+        { p: 0.7, text: '"그래도 받아요." 결국 받았다. 별점도 덤.', fx: { money: 100000, rating: 0.3, mental: 25 } },
+        { p: 0.3, text: '"그래요?" 하고 다시 넣으셨다…', fx: { rating: 0.3, mental: -10 } } ] },
+      { label: '대충 주머니에 넣고 다음 콜로', outcomes: [
+        { p: 0.8, text: '든든하다.', fx: { money: 100000, mental: 20 } },
+        { p: 0.2, text: '집에 와 보니 주머니가 비었다. (실화 기반)', fx: { mental: -30 } } ] },
+    ] },
+  { id: 'radish', no: 25, phase: 'arrive', weight: 1.5, cond: { minT: 300, maxHubDest: 1 }, title: '팁으로 무 한 개',
+    text: '시골 집 앞에 도착하니 할머니 손님이 대리비와 함께 무 한 개를 쥐여 주신다. 꽤 크다.',
+    choices: [
+      { label: '감사히 받는다', outcomes: [{ p: 1, text: '오늘 국거리 확보. 들고 다니기 무겁다.', fx: { hp: 5, flag: 'radish', mental: 10 } }] },
+      { label: '정중히 사양한다', outcomes: [{ p: 1, text: '"아이고 젊은 사람이." 할머니가 웃으신다.', fx: { mental: 5 } }] },
+      { label: '단톡방에 인증샷 자랑', outcomes: [{ p: 1, text: '"무 팁 실화냐" 반응 폭발.', fx: { mental: 15, time: 3, flag: 'radish' } }] },
+    ] },
+  { id: 'penalty', no: 26, phase: 'precall', weight: 1, title: '패널티 게이지',
+    text: '손이 미끄러져 콜 두 개를 동시에 잡아 버렸다. 하나는 취소해야 한다.',
+    choices: [
+      { label: '앱에서 기사 취소', outcomes: [{ p: 1, text: '경고 +1. 손가락을 원망한다.', fx: { warn: 1 } }] },
+      { label: '상황실에 전화해서 취소', outcomes: [{ p: 1, text: '15분 기다렸더니 "기사 취소로 합산됩니다." 왜 전화했을까.', fx: { warn: 1, time: 15, mental: -10 } }] },
+      { label: '둘 다 탄다 (동선 무리)', outcomes: [
+        { p: 0.6, text: '해냈다. 두 번째 손님께 1.5만 원 추가.', fx: { fareAdd: 15000, hp: -20, time: 30 } },
+        { p: 0.4, text: '두 번째 손님이 30분 기다리다 화가 났다.', fx: { fareAdd: 15000, hp: -20, time: 30, rating: -0.3, mental: -10 } } ] },
+    ] },
+  { id: 'drunk_driver', no: 27, phase: 'arrive', weight: 1, cond: { maxT: 330, tagBoost: 'drunk' }, title: '연말 음주단속',
+    text: '손님을 내려 드리고 걸어가는데 손님이 "집 앞 주차는 제가 할게요"라며 다시 운전석에 앉는다.',
+    choices: [
+      { label: '말린다', outcomes: [{ p: 1, text: '"아 알았어요." 잔소리 대가로 별점은 살짝.', fx: { rating: -0.1, mental: 10, time: 5 } }] },
+      { label: '못 본 척 간다', outcomes: [
+        { p: 0.7, text: '별일 없었다… 아마도.', fx: {} },
+        { p: 0.3, text: '"운행 완료 시간 입증해 주세요" 경찰 연락. 한 시간 증빙.', fx: { time: 60, mental: -15 } } ] },
+      { label: '시동 끄고 키 받는 것까지 확인', outcomes: [{ p: 1, text: '완료 버튼은 키 반납 확인 후. 프로의 마무리.', fx: { time: 5, mental: 5 } }] },
+    ] },
+  { id: 'team', no: 28, phase: 'street', weight: 1.5, cond: { maxT: 330 }, title: '2인1조 앞차를 구합니다',
+    text: '단톡방 구인글: "앞차 같이 하실 분. 복귀 공짜, 수익은 나눠요. 흡연 X"',
+    choices: [
+      { label: '오늘 팀 결성', outcomes: [{ p: 1, text: '앞차 합류! 복귀가 빨라지고 공짜지만, 운임 30%는 팀 몫.', fx: { flag: 'team', mental: 5 } }] },
+      { label: '솔로가 편하다', outcomes: [{ p: 1, text: '자유로운 영혼.', fx: {} }] },
+      { label: '번호만 교환해 둔다', outcomes: [{ p: 1, text: '다음엔 같이 해요.', fx: { mental: 5, time: 3 } }] },
+    ] },
+  { id: 'no_answer', no: 29, phase: 'pickup', weight: 2, title: '상황실 연결 불가',
+    text: '손님 번호가 꺼져 있다. 부엉이 상황실도, 출발지 업소도 전화를 안 받는다. 시계만 흐른다.',
+    choices: [
+      { label: '10분 더 기다린다', outcomes: [
+        { p: 0.4, text: '"화장실이었어요~" 손님 등장.', fx: { time: 10 } },
+        { p: 0.6, text: '안 온다. 고객 연락 두절로 취소.', fx: { time: 15, cancel: true, mental: -8 } } ] },
+      { label: '"고객 연락 두절" 사유로 취소', outcomes: [{ p: 1, text: '정상 사유. 경고는 없다.', fx: { cancel: true, time: 2, mental: -3 } }] },
+      { label: '업소에 직접 들어가 찾는다', outcomes: [
+        { p: 0.6, text: '구석 테이블에서 손님 발견! "기사님 최고."', fx: { time: 15, rating: 0.2 } },
+        { p: 0.4, text: '이미 나가셨단다.', fx: { time: 15, cancel: true, mental: -8 } } ] },
+    ] },
+  { id: 'tips_chat', no: 30, phase: 'street', weight: 2, title: '단톡방 꿀팁 시간',
+    text: '신입 기사가 "일주일차 대린이입니다, 꿀팁 있나요?"라고 묻는다. 선배들이 하나둘 답을 단다.',
+    choices: [
+      { label: '경청한다', outcomes: [
+        { p: 0.5, text: '꿀팁: "바디캠 하나 달아 둬라." 바디캠 획득.', fx: { flag: 'bodycam', time: 5 } },
+        { p: 0.5, text: '꿀팁: "귀가콜은 막판에 써라." 오늘 귀가콜 성공률 상승.', fx: { flag: 'gwigaTip', time: 5 } } ] },
+      { label: '내가 답해 준다', outcomes: [{ p: 1, text: '"감사합니다 선배님!" 뿌듯.', fx: { mental: 10, time: 5 } }] },
+      { label: '야매 꿀팁을 공유한다', outcomes: [
+        { p: 0.7, text: '좋아요 폭발. 단톡방 스타 등극.', fx: { mental: 15, time: 5 } },
+        { p: 0.3, text: '방장 경고 먹었다. 머쓱.', fx: { mental: -15, time: 5 } } ] },
+    ] },
+];
+
+// 엔딩 칭호. 정산 요약(summary) 값에 대한 조건을 모두 만족하면 획득. 위에서부터 최대 3개
+const TITLES = [
+  { id: 'suspended', name: '내일은 강제 휴무', desc: '경고 3회로 배차 정지. 부엉이 상황실이 나를 기억한다.', when: [['ending', '==', 'suspend']] },
+  { id: 'last_call_god', name: '막콜의 신', desc: '새벽 막콜로 집 앞까지. 퇴근길이 곧 출근길(돈 버는 길).', when: [['lastCallHome', '==', true], ['ending', '==', 'normal']] },
+  { id: 'first_train', name: '첫차 동지', desc: '첫차의 첫 승객들과 눈인사를 나눴다.', when: [['homeBy', '==', 'firstTrain']] },
+  { id: 'boss', name: '오늘의 사장님', desc: '목표 순수익 달성.', when: [['net', '>=', 150000]] },
+  { id: 'star', name: '별점 장인', desc: '평점 4.8 이상. 손님들이 내 이름을 기억한다(앱이 기억한다).', when: [['rating', '>=', 4.8]] },
+  { id: 'collapse', name: '체력 방전', desc: '몸이 먼저 퇴근했다.', when: [['ending', '==', 'collapse']] },
+  { id: 'meltdown', name: '멘탈 셧다운', desc: '오늘은 사람이 너무 많았다.', when: [['ending', '==', 'mental']] },
+  { id: 'deficit', name: '적자 출근러', desc: '일했는데 돈이 줄었다. 이것도 경험.', when: [['net', '<', 0]] },
+  { id: 'idle_marathon', name: '공차 마라토너', desc: '손님 없이 이동한 시간이 운행보다 길었다.', when: [['idleRatio', '>=', 0.6]] },
+  { id: 'walker', name: '뚜벅이 철인', desc: '오늘 걸은 거리 8km 이상.', when: [['walkedKm', '>=', 8]] },
+  { id: 'taxi_donor', name: '택시 업계 후원자', desc: '이동비로 4만 원 넘게 썼다.', when: [['moveSpent', '>=', 40000]] },
+  { id: 'radish', name: '무 부자', desc: '오늘의 진짜 수익은 무 한 개.', when: [['radish', '==', true]] },
+  { id: 'iron_mind', name: '멘탈 금강석', desc: '콜 5건 넘게 뛰고도 멘탈 80 이상.', when: [['mental', '>=', 80], ['calls', '>=', 5]] },
+  { id: 'early_bird', name: '칼퇴의 정석', desc: '새벽 1시 전에 집에 도착.', when: [['homeT', '<=', 300], ['ending', '==', 'normal']] },
+  { id: 'survivor', name: '오늘도 무사 귀가', desc: '그거면 됐다.', when: [] },
+];
+</script>
+
+<!-- ===================== 엔진 (DOM 없음, 상태 + 선택만으로 진행 → 헤드리스 시뮬 가능) ===================== -->
+<script id="game-engine">
+// --- 난수 (시드 고정, 상태에 저장) ---
+function rnd(s) {
+  s.rng = (s.rng + 0x6D2B79F5) >>> 0;
+  let t = s.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function rint(s, a, b) { return a + Math.floor(rnd(s) * (b - a + 1)); }
+function pick(s, arr) { return arr[Math.floor(rnd(s) * arr.length)]; }
+function pickWeighted(s, items, wf) {
+  const ws = items.map(wf); const tot = ws.reduce((a, b) => a + b, 0);
+  if (tot <= 0) return null;
+  let r = rnd(s) * tot;
+  for (let i = 0; i < items.length; i++) { r -= ws[i]; if (r <= 0) return items[i]; }
+  return items[items.length - 1];
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// --- 유틸 ---
+function region(id) { return REGIONS.find(r => r.id === id); }
+function roadKm(a, b) {
+  if (a === b) return 0;
+  const A = region(a), B = region(b);
+  return Math.round(Math.hypot(A.x - B.x, A.y - B.y) * 1.25 * 10) / 10;
+}
+function fmtT(t) {
+  const tot = 20 * 60 + Math.round(t);
+  const h = Math.floor(tot / 60) % 24, m = tot % 60;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+function won(n) { return (n < 0 ? '-' : '') + Math.abs(Math.round(n)).toLocaleString('ko-KR') + '원'; }
+function round100(n) { return Math.round(n / 100) * 100; }
+function nearestHub(from) {
+  let best = null, bd = 1e9;
+  for (const r of REGIONS) {
+    if (r.id === from || r.hub < 2) continue;
+    const d = roadKm(from, r.id);
+    if (d < bd) { bd = d; best = r.id; }
+  }
+  return best;
+}
+function taxiCost(km, t) {
+  const night = (t >= 180 && t < 360) ? 1.4 : (t >= 120 && t < 480) ? 1.2 : 1.0; // 23~02시 1.4, 22~04시 1.2
+  return round100((4800 + km * 1000) * night);
+}
+
+// --- 상태 ---
+function newGame(seed) {
+  const s = {
+    seed: seed >>> 0, rng: seed >>> 0, t: 0, money: 0, hp: GAME.start.hp, mental: GAME.start.mental,
+    rating: GAME.start.rating, warn: 0, loc: null, home: null, flags: {}, used: {},
+    calls: 0, gross: 0, fees: 0, moveSpent: 0, driveMin: 0, idleMin: 0, walkedKm: 0, rests: 0,
+    gwigaUsed: false, weather: null, pendingCalls: [], board: [], trip: null, flash: null,
+    lastCallHome: false, choices: 0, ending: null, summary: null, log: [], screen: null, after: null,
+  };
+  s.home = pick(s, HOME_CANDIDATES);
+  s.loc = pick(s, ['gangnam', 'hongdae', 'jongno', 'kondae']);
+  s.money -= GAME.dailyFee;
+  s.screen = {
+    kind: 'intro', title: GAME.title,
+    text: `오늘 밤 근무: 20:00 ~ 05:30\n출근지: ${region(s.loc).name} · 우리 집: ${region(s.home).name}\n목표 순수익: ${won(GAME.goal)}\n\n콜을 골라 운행하고, 복귀 수단을 고르고, 언제 퇴근할지 정하세요. 경고 3번이면 배차 정지, 체력이나 멘탈이 0이면 강제 퇴근입니다.\n\n출근 준비: 프로그램 사용료·보험료(일할) ${won(GAME.dailyFee)}`,
+    options: [{ label: '출근한다', act: { t: 'start' }, primary: true }],
+  };
+  return s;
+}
+
+function log(s, msg) { s.log.push(fmtT(s.t) + ' ' + msg); }
+
+// 효과 적용. idle=true면 흐른 시간을 공차 시간으로 계산
+function applyFx(s, fx, idle = true) {
+  const parts = [];
+  if (fx.money) { s.money += fx.money; parts.push(`돈 ${fx.money > 0 ? '+' : ''}${won(fx.money)}`); }
+  if (fx.hp) { s.hp = clamp(s.hp + fx.hp, 0, 100); parts.push(`체력 ${fx.hp > 0 ? '+' : ''}${fx.hp}`); }
+  if (fx.mental) { s.mental = clamp(s.mental + fx.mental, 0, 100); parts.push(`멘탈 ${fx.mental > 0 ? '+' : ''}${fx.mental}`); }
+  if (fx.rating) { s.rating = clamp(Math.round((s.rating + fx.rating) * 100) / 100, 1, 5); parts.push(`평점 ${fx.rating > 0 ? '+' : ''}${fx.rating}`); }
+  if (fx.warn) { s.warn += fx.warn; parts.push(`경고 +${fx.warn}`); }
+  if (fx.time) { s.t += fx.time; if (idle) s.idleMin += Math.max(0, fx.time); else s.driveMin += fx.time; parts.push(`${fx.time > 0 ? fx.time + '분 소요' : -fx.time + '분 절약'}`); }
+  if (fx.walkKm) s.walkedKm += fx.walkKm;
+  if (fx.waitUntil && s.t < fx.waitUntil) { const d = fx.waitUntil - s.t; s.idleMin += d; s.t = fx.waitUntil; parts.push(`${fmtT(s.t)}까지 대기`); }
+  if (fx.flag) { s.flags[fx.flag] = true; }
+  if (fx.weather) { s.weather = fx.weather; }
+  if (fx.moveHub) { const h = nearestHub(s.loc); if (h && region(s.loc).hub < 2) { s.loc = h; parts.push(`${region(h).name}(으)로 이동`); } }
+  if (fx.homeCall) { s.pendingCalls.push(makeHomeCall(s, fx.homeCall)); }
+  if (s.trip) {
+    if (fx.fareAdd) { s.trip.call.fare += fx.fareAdd; parts.push(`운임 +${won(fx.fareAdd)}`); }
+    if (fx.fareMul) s.trip.call.fare = round100(s.trip.call.fare * fx.fareMul);
+    if (fx.cancel) { s.trip.cancelled = true; parts.push('콜 취소'); }
+  }
+  return parts.join(' · ');
+}
+
+// --- 콜 생성 ---
+function fareFor(s, km) {
+  let f = 13000 + km * 900;
+  if (s.t >= 180 && s.t < 420) f *= 1.15;     // 23~03시 심야 단가
+  if (s.weather === 'snow') f *= 1.4;
+  f *= 0.9 + rnd(s) * 0.25;
+  return Math.round(f / 1000) * 1000;
+}
+function makeCall(s, from, to, tags) {
+  const km = roadKm(from, to);
+  let fare = fareFor(s, km);
+  for (const tg of tags) { const d = CALL_TAGS.find(x => x.id === tg); fare = Math.round(fare * d.fareMul / 1000) * 1000 + d.fareAdd; }
+  const homeKmNow = roadKm(from, s.home), homeKmAfter = roadKm(to, s.home);
+  return { from, to, km, fare, tags, pickupKm: Math.round((0.3 + rnd(s) * 1.5) * 10) / 10,
+    homeward: to === s.home || homeKmAfter < homeKmNow * 0.5, special: null };
+}
+function makeHomeCall(s, fare) {
+  const c = makeCall(s, s.loc, s.home === s.loc ? nearestHub(s.loc) : s.home, []);
+  c.fare = fare; c.special = '막콜'; return c;
+}
+function genCalls(s) {
+  const r = region(s.loc);
+  let n = [0, 1, 2, 3][r.hub];
+  if (rnd(s) < 0.35) n += 1;
+  if (s.t < 60 && rnd(s) < 0.5) n -= 1;          // 20~21시는 아직 한산
+  if (s.t >= 360 && rnd(s) < 0.5) n -= 1;        // 02시 이후 감소
+  if (s.t >= 450) n -= 1;                        // 03:30 이후 거의 없음
+  if (s.rating >= 4.7 && rnd(s) < 0.3) n += 1;   // 평점 높으면 배차 우대
+  if (s.rating < 3.5) n -= 1;
+  n = clamp(n, 0, 3);
+  const calls = s.pendingCalls.splice(0);
+  for (let i = 0; i < n; i++) {
+    const to = pickWeighted(s, REGIONS.filter(x => x.id !== s.loc), x => {
+      const km = roadKm(s.loc, x.id);
+      const w = x.hub === 0 ? 0.25 : x.hub === 1 ? 1.4 : 1.0;
+      return w * (km < 5 ? 0.5 : km > 45 ? 0.3 : 1);
+    }).id;
+    const tags = [];
+    for (const tg of CALL_TAGS) if (rnd(s) < tg.p && tags.length < 1) tags.push(tg.id);
+    calls.push(makeCall(s, s.loc, to, tags));
+  }
+  return calls;
+}
+function driveMinutes(km) { return Math.round(8 + km * 1.4); }
+function netFare(s, fare) {
+  let f = fare * (1 - GAME.commission);
+  if (s.flags.team) f *= 0.7;
+  return round100(f);
+}
+
+// --- 화면 만들기 ---
+// 자정 이후 시간이 흐를수록 체력·멘탈이 조금씩 깎인다(20분당 체력 -1, 01시 이후 30분당 멘탈 -1)
+function tickFatigue(s) {
+  const from = Math.max(s.fatigueT || 240, 240);
+  if (s.t > from) {
+    const hpLoss = Math.floor((s.t - from) / 20);
+    if (hpLoss > 0) { s.hp = clamp(s.hp - hpLoss, 0, 100); s.fatigueT = from + hpLoss * 20; }
+  }
+  const mf = Math.max(s.mentalT || 300, 300);
+  if (s.t > mf) {
+    const ml = Math.floor((s.t - mf) / 30);
+    if (ml > 0) { s.mental = clamp(s.mental - ml, 0, 100); s.mentalT = mf + ml * 30; }
+  }
+}
+
+function enterBoard(s, regen = true) {
+  s.after = null;
+  tickFatigue(s);
+  if (s.warn >= 3) return endGame(s, 'suspend');
+  if (s.hp <= 0) return enterHome(s, 'collapse');
+  if (s.mental <= 0) return enterHome(s, 'mental');
+  if (s.t >= GAME.shiftEnd) return enterHome(s, 'normal', '05:30, 근무 시간이 끝났습니다.');
+  if (regen) s.board = genCalls(s);
+  const r = region(s.loc);
+  const opts = s.board.map((c, i) => {
+    const tags = c.tags.map(id => CALL_TAGS.find(x => x.id === id).label);
+    if (c.homeward) tags.push('귀가 방향');
+    if (c.special) tags.unshift(c.special);
+    return {
+      label: `${region(c.from).name} → ${region(c.to).name}  ${won(c.fare)}`,
+      sub: `${c.km}km · 운행 약 ${driveMinutes(c.km)}분 · 손님까지 도보 ${c.pickupKm}km\n실수령 ${won(netFare(s, c.fare))}(수수료 ${Math.round(GAME.commission * 100)}%${s.flags.team ? ', 팀 정산 30%' : ''})${tags.length ? ' · ' + tags.join(', ') : ''}`,
+      act: { t: 'call', i }, primary: c.special || c.homeward,
+    };
+  });
+  if (!s.gwigaUsed && s.loc !== s.home) {
+    opts.push({ label: '귀가콜 한 장 쓰기 (하룻밤 1회)', sub: `집(${region(s.home).name}) 방향 콜을 노린다. ${s.flags.gwigaTip ? '꿀팁 덕에 성공률 90%' : '성공률 70%, 실패하면 장난콜'}`, act: { t: 'gwiga' } });
+  }
+  opts.push({ label: '콜 새로고침하며 대기 (10~15분)', sub: '추위에 체력·멘탈 조금 감소', act: { t: 'wait' } });
+  opts.push({ label: '편의점에서 쉬기 (20분)', sub: '돈 -3,000 · 체력 +12 · 멘탈 +5', act: { t: 'rest' } });
+  opts.push({ label: '퇴근하기', sub: `집까지 ${roadKm(s.loc, s.home)}km`, act: { t: 'quit' } });
+  const hourNote = s.t < GAME.lastTrain ? `막차 ${fmtT(GAME.lastTrain)}` : s.t < GAME.firstTrain ? `첫차 ${fmtT(GAME.firstTrain)}` : '첫차 운행 중';
+  s.screen = {
+    kind: 'board', title: `${r.name} 콜 목록`,
+    text: s.board.length ? `달무리 앱에 콜 ${s.board.length}개. (${hourNote})` : `콜이 없습니다. 화면만 하얗게 빛난다. (${hourNote})`,
+    options: opts,
+  };
+}
+
+function startTrip(s, call) {
+  s.trip = { call, stage: 'precall', cancelled: false };
+  runTrip(s);
+}
+
+function eventOk(s, ev, phase) {
+  if (ev.phase !== phase || s.used[ev.id]) return false;
+  const c = ev.cond || {}, call = s.trip ? s.trip.call : null;
+  if (c.chainOnly) return false;
+  if (c.tag && !(call && call.tags.includes(c.tag))) return false;
+  if (c.minT != null && s.t < c.minT) return false;
+  if (c.maxT != null && s.t > c.maxT) return false;
+  if (c.maxHub != null && region(s.loc).hub > c.maxHub) return false;
+  if (c.maxHubDest != null && !(call && region(call.to).hub <= c.maxHubDest)) return false;
+  if (c.minDestKm != null && !(call && call.km >= c.minDestKm)) return false;
+  if (c.flag && !s.flags[c.flag]) return false;
+  return true;
+}
+// 단계별 이벤트 발생 확률
+const PHASE_CHANCE = { precall: 0.06, pickup: 0.3, ride: 0.4, arrive: 0.25, street: 0.25, wait: 0.35, start: 0.15 };
+function rollEvent(s, phase) {
+  const call = s.trip ? s.trip.call : null;
+  // 특이사항 콜은 해당 카드가 반드시 나옴
+  if (call) {
+    const forced = EVENTS.find(ev => eventOk(s, ev, phase) && ev.cond && ev.cond.tag && call.tags.includes(ev.cond.tag));
+    if (forced) return forced;
+  }
+  const ph = phase === 'wait' ? 'street' : phase;
+  if (rnd(s) >= PHASE_CHANCE[phase]) return null;
+  const cands = EVENTS.filter(ev => eventOk(s, ev, ph) && !(ev.cond && ev.cond.tag));
+  return pickWeighted(s, cands, ev => ev.weight * (ev.cond && ev.cond.tagBoost && call && call.tags.includes(ev.cond.tagBoost) ? 8 : 1));
+}
+function showEvent(s, ev) {
+  s.used[ev.id] = true;
+  s.screen = {
+    kind: 'event', title: ev.title, eventId: ev.id, text: ev.text,
+    options: ev.choices.map((c, i) => {
+      let disabled = false, why = '';
+      if (c.need && c.need.mental != null && s.mental < c.need.mental) { disabled = true; why = `멘탈 ${c.need.mental} 이상 필요`; }
+      if (c.need && c.need.flag && !s.flags[c.need.flag]) { disabled = true; why = '아이템 필요'; }
+      return { label: c.label, sub: why, disabled, act: { t: 'choice', ev: ev.id, i } };
+    }),
+  };
+}
+
+function runTrip(s) {
+  const tr = s.trip;
+  while (true) {
+    if (s.warn >= 3) { s.trip = null; return endGame(s, 'suspend'); }
+    if (tr.cancelled) { s.trip = null; log(s, '콜 취소'); return enterBoard(s, true); }
+    const c = tr.call;
+    let ev = null;
+    switch (tr.stage) {
+      case 'precall': tr.stage = 'walk'; ev = rollEvent(s, 'precall'); break;
+      case 'walk': {
+        tr.stage = 'pickup';
+        const mins = s.flags.wheel ? Math.round(c.pickupKm * 4) : Math.round(c.pickupKm * 13);
+        s.t += mins; s.idleMin += mins;
+        if (!s.flags.wheel) { s.hp = clamp(s.hp - Math.round(c.pickupKm * 2), 0, 100); s.walkedKm += c.pickupKm; }
+        break;
+      }
+      case 'pickup': tr.stage = 'drive'; ev = rollEvent(s, 'pickup'); break;
+      case 'drive': {
+        tr.stage = 'ride';
+        const mins = driveMinutes(c.km);
+        s.t += mins; s.driveMin += mins;
+        const fatigue = (3 + c.km * 0.2 + (s.t > 300 ? 3 : 0)) * (s.weather === 'snow' ? 1.3 : 1);
+        s.hp = clamp(s.hp - Math.round(fatigue), 0, 100);
+        if (s.hp < 25 && rnd(s) < 0.3) { // 졸음운전 신고
+          s.warn += 1; s.rating = clamp(Math.round((s.rating - 0.3) * 100) / 100, 1, 5);
+          s.flash = { text: '꾸벅. 깜빡 졸다가 급브레이크. 손님이 앱으로 신고했다.', fx: '경고 +1 · 평점 -0.3 (체력이 25 미만이면 졸음 위험)' };
+          log(s, '졸음 신고 경고 +1');
+        }
+        break;
+      }
+      case 'ride': tr.stage = 'pay'; ev = rollEvent(s, 'ride'); break;
+      case 'pay': {
+        tr.stage = 'arrive';
+        const net = netFare(s, c.fare);
+        s.money += net; s.gross += c.fare; s.fees += c.fare - net; s.calls += 1;
+        s.loc = c.to;
+        s.lastCallHome = c.to === s.home;
+        s.mental = clamp(s.mental + (s.t > 300 ? -4 : 1), 0, 100); // 새벽엔 손님 한 명 한 명이 버겁다
+        const prev = s.flash && s.flash.text.startsWith('꾸벅') ? s.flash.text + '\n' : '';
+        s.flash = { text: `${prev}${region(c.to).name} 도착. 운임 ${won(c.fare)} → 실수령 ${won(net)}`, fx: '' };
+        log(s, `${region(c.from).name}→${region(c.to).name} 운행 완료 +${won(net)}`);
+        break;
+      }
+      case 'arrive': tr.stage = 'street'; ev = rollEvent(s, 'arrive'); break;
+      case 'street': tr.stage = 'done'; ev = rollEvent(s, 'street'); break;
+      case 'done': s.trip = null; return enterReturn(s);
+    }
+    if (ev) { s.after = 'trip'; return showEvent(s, ev); }
+  }
+}
+
+// 이동 수단 목록 (복귀·퇴근 공용)
+function moveOptions(s, to, purpose) {
+  const km = roadKm(s.loc, to), from = region(s.loc), t = s.t, opts = [];
+  const isLate = t >= GAME.lastTrain && t < GAME.firstTrain;
+  // 대중교통
+  if (from.hub > 0 || t < 150) {
+    if (!isLate) {
+      if (!s.flags.wheel) opts.push({ mode: 'transit', label: t < GAME.lastTrain ? '버스·지하철' : '첫차', cost: km > 20 ? 2800 : 1500, min: 15 + Math.round(km * 2.2), hp: 3 });
+    } else if (purpose === 'home' && t < GAME.firstTrain) {
+      opts.push({ mode: 'firstTrain', label: '첫차 기다리기', cost: km > 20 ? 2800 : 1500, min: (GAME.firstTrain - t) + Math.round(km * 2.2), hp: 10 });
+    }
+    if (isLate && t < GAME.shuttleEnd && from.hub > 0 && !s.flags.wheel) {
+      opts.push({ mode: 'shuttle', label: '반딧불 셔틀', cost: 3000, min: 20 + Math.round(km * 2), hp: 4 });
+    }
+  }
+  if (s.flags.team && purpose === 'return') opts.push({ mode: 'team', label: '앞차 타고 복귀', cost: 0, min: 5 + Math.round(km * 1.5), hp: 1 });
+  opts.push({ mode: 'taxi', label: '택시', cost: taxiCost(km, t), min: 5 + Math.round(km * 1.5), hp: 0 });
+  if (s.flags.wheel) opts.push({ mode: 'wheel', label: '전동휠', cost: 0, min: Math.round(km * 2.5), hp: Math.round(km * 0.5) });
+  else if (from.kick && km <= 12) opts.push({ mode: 'kick', label: '밤토끼카 킥보드', cost: 1000 + Math.round(km * 4) * 180, min: Math.round(km * 4), hp: Math.round(km * (t >= 300 ? 1.8 : 1.2)) });
+  if (km <= 8 && !s.flags.wheel) opts.push({ mode: 'walk', label: '뚜벅이', cost: 0, min: Math.round(km * 13), hp: Math.round(km * 2.5) });
+  return opts.map(o => ({ ...o, km }));
+}
+function moveLabel(o) {
+  const parts = [o.cost ? won(o.cost) : '무료', `${o.min}분`];
+  if (o.hp) parts.push(`체력 -${o.hp}`);
+  if (o.mode === 'kick') parts.push('넘어질 확률 8%');
+  return parts.join(' · ');
+}
+
+function enterReturn(s) {
+  tickFatigue(s);
+  if (s.warn >= 3) return endGame(s, 'suspend');
+  if (s.pendingCalls.length) return enterBoard(s, true);
+  if (s.hp <= 0) return enterHome(s, 'collapse');
+  if (s.mental <= 0) return enterHome(s, 'mental');
+  if (s.t >= GAME.shiftEnd) return enterHome(s, 'normal', '05:30, 근무 시간이 끝났습니다.');
+  const here = region(s.loc);
+  if (here.hub >= 2) return enterBoard(s, true);
+  const to = nearestHub(s.loc);
+  const mv = moveOptions(s, to, 'return');
+  s.screen = {
+    kind: 'return', title: '복귀',
+    text: `여기는 ${here.name}. 콜이 많은 ${region(to).name}까지 ${roadKm(s.loc, to)}km.\n${s.t < GAME.lastTrain ? '아직 막차 전이다.' : s.t < GAME.firstTrain ? '막차는 끊겼다.' : '첫차가 다닌다.'}`,
+    options: [
+      ...mv.map(o => ({ label: `${o.label} → ${region(to).name} 복귀`, sub: moveLabel(o), act: { t: 'move', to, mode: o.mode } })),
+      { label: `${here.name}에서 콜 기다리기`, sub: '주거지라 콜이 적다', act: { t: 'stay' } },
+      { label: '여기서 퇴근하기', sub: `집까지 ${roadKm(s.loc, s.home)}km`, act: { t: 'quit' } },
+    ],
+  };
+}
+
+function doMove(s, to, mode, purpose) {
+  const o = moveOptions(s, to, purpose).find(x => x.mode === mode);
+  let hp = o.hp, min = o.min, extra = '';
+  if (mode === 'kick' && rnd(s) < 0.08) { hp += 15; min += 5; extra = ' 보도블록 턱에서 넘어졌다. 아야.'; }
+  s.money -= o.cost; s.moveSpent += o.cost;
+  if (purpose === 'return') s.idleMin += min;
+  s.t += min; s.hp = clamp(s.hp - hp, 0, 100);
+  if (mode === 'walk') s.walkedKm += o.km;
+  s.loc = to;
+  return `${o.label}(으)로 ${region(to).name} 도착. ${moveLabel(o)}${extra}`;
+}
+
+function enterHome(s, ending, note) {
+  s.pendingEnding = ending;
+  const forced = ending !== 'normal' || s.t >= GAME.shiftEnd;
+  const head = ending === 'collapse' ? '체력이 바닥났다. 오늘은 여기까지.' : ending === 'mental' ? '멘탈이 바닥났다. 더는 못 하겠다.' : (note || '퇴근을 결심했다.');
+  if (s.loc === s.home) {
+    s.screen = { kind: 'home', title: '퇴근길', text: `${head}\n마침 여기가 우리 동네다!`, options: [{ label: '집으로 (도보 5분)', act: { t: 'goHome', mode: 'here' }, primary: true }] };
+    return;
+  }
+  const mv = moveOptions(s, s.home, 'home').filter(o => !(ending === 'collapse' && (o.mode === 'walk' || o.mode === 'kick')));
+  const opts = mv.map(o => ({ label: `${o.label} → 집으로`, sub: moveLabel(o) + (o.mode === 'firstTrain' ? ` · ${fmtT(GAME.firstTrain)} 출발` : ''), act: { t: 'goHome', mode: o.mode } }));
+  if (!forced) opts.push({ label: '아니, 조금 더 일한다', act: { t: 'back' } });
+  s.screen = { kind: 'home', title: '퇴근길', text: `${head}\n${region(s.loc).name}에서 집(${region(s.home).name})까지 ${roadKm(s.loc, s.home)}km. 지금 ${fmtT(s.t)}.`, options: opts };
+}
+
+function endGame(s, ending, homeBy) {
+  s.ending = ending;
+  const net = s.money;
+  const total = s.idleMin + s.driveMin;
+  s.summary = {
+    ending, net, gross: s.gross, fees: s.fees, calls: s.calls, rating: s.rating, warn: s.warn,
+    hp: s.hp, mental: s.mental, moveSpent: s.moveSpent, walkedKm: Math.round(s.walkedKm * 10) / 10,
+    idleMin: s.idleMin, driveMin: s.driveMin, idleRatio: total ? s.idleMin / total : 0,
+    homeBy: homeBy || null, homeT: s.t, lastCallHome: s.lastCallHome && homeBy === 'here' && s.calls > 0 && s.t >= 330,
+    radish: !!s.flags.radish, choices: s.choices,
+  };
+  s.summary.titles = TITLES.filter(ti => ti.when.every(([k, op, v]) => {
+    const x = s.summary[k];
+    return op === '==' ? x === v : op === '>=' ? x >= v : op === '<=' ? x <= v : op === '<' ? x < v : op === '>' ? x > v : false;
+  })).slice(0, 3);
+  if (s.summary.titles.length > 1) s.summary.titles = s.summary.titles.filter(t => t.id !== 'survivor');
+  s.screen = { kind: 'end', title: '오늘 밤 정산', options: [{ label: '다시 하기', act: { t: 'restart' }, primary: true }] };
+}
+
+function shareText(s) {
+  const m = s.summary;
+  const end = { normal: '무사 퇴근', suspend: '배차 정지', collapse: '체력 방전', mental: '멘탈 셧다운' }[m.ending];
+  return `[막콜 잡으면 퇴근] 오늘 밤 정산\n${end} · ${fmtT(m.homeT)} 귀가\n순수익 ${won(m.net)} (목표의 ${Math.round(m.net / GAME.goal * 100)}%)\n콜 ${m.calls}건 · 공차 ${Math.round(m.idleRatio * 100)}% · 평점 ★${m.rating.toFixed(1)}\n칭호: ${m.titles.map(t => t.name).join(', ')}\n#막콜잡으면퇴근`;
+}
+
+// --- 선택 처리 ---
+function choose(s, idx) {
+  const opt = s.screen.options[idx];
+  if (!opt || opt.disabled) return false;
+  s.choices += 1;
+  s.flash = null;
+  const a = opt.act;
+  switch (a.t) {
+    case 'start': {
+      const ev = rnd(s) < PHASE_CHANCE.start ? EVENTS.find(e => e.phase === 'start') : null;
+      if (ev) { s.after = 'board'; showEvent(s, ev); } else enterBoard(s);
+      break;
+    }
+    case 'call': {
+      const c = s.board[a.i];
+      log(s, `콜 수락 ${region(c.from).name}→${region(c.to).name} ${won(c.fare)}`);
+      startTrip(s, c);
+      break;
+    }
+    case 'gwiga': {
+      s.gwigaUsed = true;
+      const ok = rnd(s) < (s.flags.gwigaTip ? 0.9 : 0.7);
+      if (ok) {
+        const c = makeCall(s, s.loc, s.home, []); c.special = '귀가콜'; c.homeward = true;
+        s.board.unshift(c);
+        s.flash = { text: `집 방향 콜이 잡혔다! ${region(s.home).name}행 ${won(c.fare)}`, fx: '' };
+        enterBoard(s, false);
+      } else {
+        s.t += 15; s.idleMin += 15; s.mental = clamp(s.mental - 10, 0, 100);
+        s.flash = { text: '귀가콜인 줄 알았는데 장난콜. 오늘의 귀가콜 한 장이 날아갔다.', fx: '15분 소요 · 멘탈 -10' };
+        enterBoard(s, true);
+      }
+      break;
+    }
+    case 'wait': {
+      const m = rint(s, 10, 15);
+      s.t += m; s.idleMin += m; s.hp = clamp(s.hp - 2, 0, 100); s.mental = clamp(s.mental - 2, 0, 100);
+      s.flash = { text: `${m}분 기다렸다.`, fx: '체력 -2 · 멘탈 -2' };
+      const ev = rollEvent(s, 'wait');
+      if (ev) { s.after = 'board'; showEvent(s, ev); } else enterBoard(s, true);
+      break;
+    }
+    case 'rest': {
+      s.t += 20; s.idleMin += 20; s.money -= 3000; s.hp = clamp(s.hp + 12, 0, 100); s.mental = clamp(s.mental + 5, 0, 100); s.rests += 1;
+      s.flash = { text: '편의점 온장고 캔커피 하나. 살 것 같다.', fx: '돈 -3,000원 · 체력 +12 · 멘탈 +5 · 20분' };
+      enterBoard(s, true);
+      break;
+    }
+    case 'quit': enterHome(s, 'normal'); break;
+    case 'back': s.pendingEnding = null; enterBoard(s, true); break;
+    case 'stay': enterBoard(s, true); break;
+    case 'move': {
+      s.flash = { text: doMove(s, a.to, a.mode, 'return'), fx: '' };
+      enterBoard(s, true);
+      break;
+    }
+    case 'goHome': {
+      let homeBy = a.mode === 'transit' && s.t >= GAME.firstTrain ? 'firstTrain' : a.mode;
+      if (a.mode === 'here') { s.t += 5; }
+      else doMove(s, s.home, a.mode, 'home');
+      endGame(s, s.pendingEnding || 'normal', homeBy);
+      break;
+    }
+    case 'choice': {
+      const ev = EVENTS.find(e => e.id === a.ev);
+      const ch = ev.choices[a.i];
+      let r = rnd(s), out = ch.outcomes[ch.outcomes.length - 1];
+      for (const o of ch.outcomes) { r -= o.p; if (r <= 0) { out = o; break; } }
+      const inRide = ev.phase === 'ride';
+      const fxText = applyFx(s, out.fx, !inRide);
+      s.flash = { text: `${ev.title}: ${out.text}`, fx: fxText };
+      log(s, `${ev.title} → ${ch.label}`);
+      if (out.fx.chain) { const nx = EVENTS.find(e => e.id === out.fx.chain); return showEvent(s, nx), true; }
+      if (s.warn >= 3) { s.trip = null; endGame(s, 'suspend'); break; }
+      if (out.fx.quit) { s.trip = null; s.pendingCalls = []; enterHome(s, 'normal'); break; }
+      if (s.trip) runTrip(s);
+      else enterBoard(s, true);
+      break;
+    }
+    case 'restart': return 'restart';
+  }
+  return true;
+}
+
+if (typeof module !== 'undefined') module.exports = { newGame, choose, shareText, fmtT, won };
+</script>
+
+<!-- ===================== UI ===================== -->
+<script id="game-ui">
+let S = newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+const $ = sel => document.querySelector(sel);
+function esc(x) { return String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function barHtml(lbl, v, max, color, txt) {
+  return `<div class="bar"><span class="lbl">${lbl}</span><span class="track"><span class="fill" style="display:block;width:${Math.max(0, v / max * 100)}%;background:${color}"></span></span><span class="val">${txt}</span></div>`;
+}
+function renderHud() {
+  const warn = '●'.repeat(Math.min(3, S.warn)) + '○'.repeat(Math.max(0, 3 - S.warn));
+  const hpC = S.hp > 40 ? 'var(--good)' : S.hp > 20 ? 'var(--accent)' : 'var(--bad)';
+  const mC = S.mental > 40 ? '#7aa7ff' : S.mental > 20 ? 'var(--accent)' : 'var(--bad)';
+  const prog = Math.min(1, S.t / GAME.shiftEnd);
+  $('#hud').innerHTML = `
+    <div class="row1"><span class="clock">${fmtT(S.t)}</span><span class="money">${won(S.money)}</span></div>
+    <div class="loc">📍 ${esc(region(S.loc).name)} · 집 ${esc(region(S.home).name)} ${S.weather === 'snow' ? '· ❄️ 첫눈' : ''}${S.flags.wheel ? ' · 전동휠' : ''}${S.flags.team ? ' · 앞차 팀' : ''}${S.flags.bodycam ? ' · 바디캠' : ''}</div>
+    <div class="bars">
+      ${barHtml('체력', S.hp, 100, hpC, S.hp)}
+      ${barHtml('멘탈', S.mental, 100, mC, S.mental)}
+      ${barHtml('평점', S.rating - 1, 4, 'var(--accent)', '★' + S.rating.toFixed(1))}
+      ${barHtml('근무', prog, 1, '#8892b0', '경고 ' + warn)}
+    </div>`;
+}
+function render() {
+  renderHud();
+  const sc = S.screen;
+  let h = '';
+  if (S.flash) h += `<div class="flash">${esc(S.flash.text)}${S.flash.fx ? `<span class="fx">${esc(S.flash.fx)}</span>` : ''}</div>`;
+  if (sc.kind === 'end') h += endHtml();
+  else {
+    const tag = { intro: '출근 전', board: '콜 고르기', event: '이벤트', return: '복귀', home: '퇴근' }[sc.kind] || '';
+    h += `<div class="card"><span class="tag">${tag}</span><h2>${esc(sc.title)}</h2><p>${esc(sc.text)}</p></div>`;
+  }
+  h += '<div class="opts">' + sc.options.map((o, i) =>
+    `<button class="opt ${o.primary ? 'primary' : ''}" data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}${o.sub ? `<span class="sub">${esc(o.sub)}</span>` : ''}</button>`).join('') + '</div>';
+  if (sc.kind === 'end') h += `<button class="opt" id="copy" style="margin-top:8px">결과 공유 텍스트 복사</button>` +
+    `<details><summary>오늘 밤 기록</summary><ol>${S.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>`;
+  $('#view').innerHTML = h;
+  document.querySelectorAll('button.opt[data-i]').forEach(b => b.onclick = () => {
+    const r = choose(S, Number(b.dataset.i));
+    if (r === 'restart') S = newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+    render(); window.scrollTo(0, 0);
+  });
+  const cp = $('#copy'); if (cp) cp.onclick = copyShare;
+}
+function endHtml() {
+  const m = S.summary;
+  const endTxt = { normal: '무사히 퇴근했습니다.', suspend: '경고 3회. 배차가 정지되었습니다.', collapse: '체력이 바닥나 강제 퇴근했습니다.', mental: '멘탈이 바닥나 강제 퇴근했습니다.' }[m.ending];
+  const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  return `<div class="card"><span class="tag">정산</span><h2>오늘 밤 정산</h2><p>${endTxt} 귀가 ${fmtT(m.homeT)}</p>
+    <div class="titles">${m.titles.map(t => `<span class="title-badge">${esc(t.name)}</span>`).join('')}</div>
+    <div class="title-desc">${m.titles.map(t => esc(t.name + ': ' + t.desc)).join('<br>')}</div>
+    <div class="stats">
+      ${stat('순수익', won(m.net))}${stat('목표 달성', Math.round(m.net / GAME.goal * 100) + '%')}
+      ${stat('콜', m.calls + '건')}${stat('평점', '★' + m.rating.toFixed(1))}
+      ${stat('운행 시간', m.driveMin + '분')}${stat('공차 시간', m.idleMin + '분 (' + Math.round(m.idleRatio * 100) + '%)')}
+      ${stat('총 운임', won(m.gross))}${stat('수수료', won(m.fees))}
+      ${stat('이동비', won(m.moveSpent))}${stat('걸은 거리', m.walkedKm + 'km')}
+    </div>
+    <p class="muted">총 운임 − 수수료 − 이동비 − 각종 지출 − 일할 보험료 = 순수익</p></div>`;
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 1800); }
+function copyShare() {
+  const txt = shareText(S);
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('복사했습니다'); } catch (e) { toast('복사 실패: 길게 눌러 직접 복사해 주세요'); } ta.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => toast('복사했습니다'), fallback);
+  else fallback();
+}
+// 테스트용: index.html#auto=N 이면 첫 번째 가능한 선택지로 N번 자동 진행
+(function () {
+  const m = location.hash.match(/auto=(\d+)/);
+  if (!m) return;
+  for (let k = 0; k < Number(m[1]) && S.screen.kind !== 'end'; k++) {
+    const i = S.screen.options.findIndex(o => !o.disabled);
+    choose(S, i);
+  }
+})();
+render();
+</script>
+</body>
+</html>
