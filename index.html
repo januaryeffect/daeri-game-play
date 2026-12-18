@@ -186,6 +186,12 @@
   .hist .w { margin-left: auto; font-weight: 700; }
   .foot { text-align: center; font-size: 11px; color: var(--dim); margin-top: 18px; line-height: 1.8; }
   .foot button { background: none; border: 0; color: var(--dim); text-decoration: underline; font-size: 11px; padding: 4px; }
+  .foot .privacy { display: block; margin-top: 6px; color: var(--sub); }
+  #an-debug { position: fixed; left: 6px; bottom: 6px; z-index: 40; width: min(340px, 72vw); max-height: 42vh; overflow: hidden; padding: 18px 7px 5px; border-radius: 10px;
+    background: rgba(0, 0, 0, .78); color: #9effc4; font: 10px/1.45 ui-monospace, Menlo, monospace; pointer-events: auto; }
+  #an-debug::before { content: 'LOG ' attr(data-n); position: absolute; top: 3px; left: 7px; color: #ffc24d; }
+  #an-debug div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #an-debug.min { max-height: 18px; width: 120px; }
   .mission { display: flex; align-items: center; gap: 9px; padding: 7px 0; font-size: 14px; }
   .mission .box { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--dim); display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #06101e; }
   .mission.done .box { background: var(--good); border-color: var(--good); }
@@ -1459,6 +1465,197 @@ function choose(s, idx) {
 if (typeof module !== 'undefined') module.exports = { newGame, choose, shareText, fmtT, won, newMeta, rankIndex, rankProgress, gearState, buyGear, nextGear, applyRun, dexCount, region, roadKm };
 </script>
 
+<!-- ===================== 플레이 로그(분석용). 게임 규칙·난수에는 손대지 않는다 ===================== -->
+<script id="game-analytics">
+// 익명 플레이 기록. 이름·연락처·정확한 위치·IP는 모으지 않는다.
+// 이벤트는 localStorage에 쌓아 두고 ENDPOINT가 있으면 묶어서 보낸다. 비어 있으면 로컬에만 남는다(설정 화면의 "내 플레이 기록 복사").
+const AN = (() => {
+  const ENDPOINT = '';            // 예: 'https://daeri-game-log.<계정>.workers.dev/v1/events'. 비우면 전송 안 함
+  const APP_VERSION = 'v0.2';
+  const K = { pid: 'makcall.an.pid', q: 'makcall.an.queue.v1', arc: 'makcall.an.archive.v1' };
+  const MAX_QUEUE = 2000, MAX_ARCHIVE = 2000, BATCH_N = 10, BATCH_MS = 10000, MAX_BATCH_BYTES = 48000, MAX_BATCH_EVENTS = 100;
+  const params = new URLSearchParams(location.search);
+  const hashQ = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(kv => kv.split('=')));
+  const DEBUG = params.get('debug') === '1' || hashQ.debug === '1' || 'debug' in hashQ;
+  const TEST = ['auto', 'until', 'demo'].some(k => k in hashQ);   // 디버그 해시 자동 진행은 테스트 표시
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    json(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } },
+  };
+  function uuid() {
+    try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    const b = new Uint8Array(16);
+    try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+  let pid = ls.get(K.pid), firstOpen = false;
+  if (!pid || !/^[0-9a-f-]{36}$/.test(pid)) { pid = uuid(); firstOpen = true; ls.set(K.pid, pid); }
+  const sid = uuid();
+  let rid = null, seq = 0, gt = () => null;
+  const t0 = Date.now(), p0 = performance.now();
+  // 숨겨진 시간을 뺀 "실제로 보고 있던" 시계(결정 시간 계산용)
+  let hiddenTotal = 0, hiddenAt = document.visibilityState === 'hidden' ? performance.now() : null;
+  const activeNow = () => performance.now() - hiddenTotal - (hiddenAt != null ? performance.now() - hiddenAt : 0);
+
+  function uaInfo() {
+    const u = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+    const os = ios ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'other';
+    const browser = /KAKAOTALK/i.test(u) ? 'KakaoTalk' : /NAVER/.test(u) ? 'Naver' : /SamsungBrowser/.test(u) ? 'Samsung' : /Edg\//.test(u) ? 'Edge'
+      : /Firefox|FxiOS/.test(u) ? 'Firefox' : /CriOS|Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'other';
+    return { os, device: ios || /Android|Mobile/.test(u) ? 'mobile' : 'desktop', browser, headless: /Headless/.test(u) || !!navigator.webdriver };
+  }
+  function refDomain() { try { return document.referrer ? new URL(document.referrer).hostname.slice(0, 80) : ''; } catch (e) { return ''; } }
+  const clip = (s, n = 120) => s == null ? s : String(s).slice(0, n);
+
+  // ---------- 큐와 전송 ----------
+  let queue = ENDPOINT ? ls.json(K.q) : [];
+  let archive = ls.json(K.arc);
+  let timer = null, backoff = 0, inflight = false, saveTimer = null;
+  function persist() {
+    clearTimeout(saveTimer); saveTimer = null;
+    if (ENDPOINT) ls.set(K.q, JSON.stringify(queue));
+    if (!ls.set(K.arc, JSON.stringify(archive))) { archive = archive.slice(-Math.floor(MAX_ARCHIVE / 2)); ls.set(K.arc, JSON.stringify(archive)); }
+  }
+  function persistSoon() { if (!saveTimer) saveTimer = setTimeout(persist, 400); }
+
+  function track(name, props) {
+    const e = { player_id: pid, session_id: sid, run_id: rid, seq: ++seq, ts: Date.now(), gt: gt(), name, app_version: APP_VERSION, props: props || {} };
+    archive.push(e); if (archive.length > MAX_ARCHIVE) archive.splice(0, archive.length - MAX_ARCHIVE);
+    if (ENDPOINT) { queue.push(e); if (queue.length > MAX_QUEUE) queue.splice(0, queue.length - MAX_QUEUE); }
+    persistSoon();
+    if (DEBUG) debugShow(e);
+    if (ENDPOINT && queue.length >= BATCH_N && !backoff) flush();
+    return e;
+  }
+  function takeBatch() {
+    const out = []; let bytes = 60;
+    for (const e of queue) {
+      const n = JSON.stringify(e).length + 1;
+      if (out.length && (bytes + n > MAX_BATCH_BYTES || out.length >= MAX_BATCH_EVENTS)) break;
+      if (n > MAX_BATCH_BYTES) { e.props = { truncated: true }; }
+      out.push(e); bytes += n;
+    }
+    return out;
+  }
+  function drop(batch) { const ids = new Set(batch.map(e => e.session_id + ':' + e.seq)); queue = queue.filter(e => !ids.has(e.session_id + ':' + e.seq)); persist(); }
+  // 평소: fetch keepalive로 보내고 응답을 확인한 뒤 지운다. 실패하면 10초→20초→…→5분 간격으로 재시도
+  function flush() {
+    if (!ENDPOINT || inflight || !queue.length) return;
+    if (navigator.onLine === false) return schedule();
+    const batch = takeBatch(), body = JSON.stringify({ sent_at: Date.now(), events: batch });
+    inflight = true;
+    fetch(ENDPOINT, { method: 'POST', body, keepalive: true, headers: { 'content-type': 'text/plain;charset=UTF-8' } })
+      .then(r => {
+        // 4xx(잘못된 묶음)는 다시 보내도 같으니 버린다. 5xx·네트워크 오류만 재시도
+        if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) { drop(batch); backoff = 0; } else throw new Error('http ' + r.status);
+      })
+      .catch(() => { backoff = Math.min(300000, backoff ? backoff * 2 : 10000); })
+      .finally(() => { inflight = false; if (queue.length >= BATCH_N && !backoff) flush(); else schedule(); });
+  }
+  function schedule() { clearTimeout(timer); if (ENDPOINT && queue.length) timer = setTimeout(() => { flush(); }, backoff || BATCH_MS); }
+  // 페이지를 떠날 때: sendBeacon(브라우저가 맡아 줌). 거부되면 fetch keepalive
+  function flushBeacon() {
+    persist();
+    if (!ENDPOINT || !queue.length) return;
+    for (let guard = 0; guard < 5 && queue.length; guard++) {
+      const batch = takeBatch(), body = JSON.stringify({ sent_at: Date.now(), events: batch });
+      let ok = false;
+      try { ok = navigator.sendBeacon && navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'text/plain;charset=UTF-8' })); } catch (e) {}
+      if (ok) { drop(batch); continue; }
+      try { fetch(ENDPOINT, { method: 'POST', body, keepalive: true, headers: { 'content-type': 'text/plain;charset=UTF-8' } }).then(r => { if (r.ok) drop(batch); }).catch(() => {}); } catch (e) {}
+      break;
+    }
+  }
+  if (ENDPOINT) { schedule(); window.addEventListener('online', () => { backoff = 0; flush(); }); }
+
+  // ---------- 세션 ----------
+  let runsStarted = 0, runsEnded = 0, ended = false;
+  let inRun = () => null;   // UI가 판 상태 요약 함수를 꽂는다
+  function sessionStart(extra) {
+    const ui = uaInfo();
+    if (firstOpen) track('first_open', {});
+    track('session_start', Object.assign({
+      first_visit: firstOpen, src: clip(params.get('src') || hashQ.src || '', 40), ref: refDomain(), test: TEST, debug: DEBUG,
+      os: ui.os, device: ui.device, browser: ui.browser, headless: ui.headless,
+      screen_w: screen.width, screen_h: screen.height, vw: innerWidth, vh: innerHeight, dpr: Math.round((devicePixelRatio || 1) * 100) / 100,
+      lang: clip(navigator.language, 12), tz_offset: new Date().getTimezoneOffset(),
+      standalone: !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone,
+      online: navigator.onLine !== false, endpoint: !!ENDPOINT, queued: queue.length,
+    }, extra || {}));
+  }
+  function sessionEnd(why) {
+    if (ended) return; ended = true;
+    const r = inRun();
+    if (r) track('quit_midrun', Object.assign({ why }, r));
+    track('session_end', { why, duration_ms: Date.now() - t0, active_ms: Math.round(activeNow() - p0), runs_started: runsStarted, runs_ended: runsEnded, in_run: !!r });
+    flushBeacon();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = performance.now();
+      const r = inRun();
+      track('app_hidden', r ? Object.assign({ in_run: true }, r) : { in_run: false });
+      flushBeacon();
+    } else {
+      const away = hiddenAt != null ? Math.round(performance.now() - hiddenAt) : 0;
+      if (hiddenAt != null) hiddenTotal += performance.now() - hiddenAt;
+      hiddenAt = null;
+      if (ended) { ended = false; track('session_resume', { away_ms: away }); } else track('app_visible', { away_ms: away, in_run: !!inRun() });
+    }
+  });
+  window.addEventListener('pagehide', () => sessionEnd('pagehide'));
+  window.addEventListener('pageshow', e => { if (e.persisted && ended) { ended = false; track('session_resume', { bfcache: true }); } });
+
+  // ---------- 오류 ----------
+  let errCount = 0;
+  const base = s => { try { return s ? String(s).split('/').pop().split('?')[0].slice(0, 60) : ''; } catch (e) { return ''; } };
+  window.addEventListener('error', e => {
+    if (errCount++ >= 20) return;
+    track('js_error', { kind: 'error', msg: clip(e.message, 300), file: base(e.filename), line: e.lineno || 0, col: e.colno || 0, stack: clip(e.error && e.error.stack, 600) });
+  });
+  window.addEventListener('unhandledrejection', e => {
+    if (errCount++ >= 20) return;
+    const r = e.reason;
+    track('js_error', { kind: 'unhandledrejection', msg: clip(r && r.message ? r.message : r, 300), stack: clip(r && r.stack, 600) });
+  });
+
+  // ---------- 디버그 오버레이(?debug=1) ----------
+  let dbg = null;
+  function debugShow(e) {
+    if (!dbg) {
+      if (!document.body) return;
+      dbg = document.createElement('div'); dbg.id = 'an-debug';
+      dbg.title = '탭하면 접기/펼치기';
+      dbg.addEventListener('click', () => dbg.classList.toggle('min'));
+      document.body.appendChild(dbg);
+    }
+    const p = e.props, keys = Object.keys(p).filter(k => typeof p[k] !== 'object').slice(0, 4);
+    const line = document.createElement('div');
+    line.textContent = `#${e.seq} ${e.gt != null ? fmtT(e.gt) + ' ' : ''}${e.name} ${keys.map(k => k + '=' + p[k]).join(' ')}`;
+    dbg.prepend(line);
+    while (dbg.childNodes.length > 14) dbg.lastChild.remove();
+    dbg.dataset.n = archive.length + (ENDPOINT ? ` · 미전송 ${queue.length}` : ' · 로컬');
+  }
+
+  // ---------- 내보내기 ----------
+  function exportJson() {
+    persist();
+    return JSON.stringify({ format: 'makcall-playlog', version: 1, app_version: APP_VERSION, player_id: pid, exported_at: Date.now(), events: archive });
+  }
+
+  return {
+    track, flush, sessionStart, exportJson, activeNow, uuid, DEBUG, TEST,
+    get pid() { return pid; }, get sid() { return sid; }, get count() { return archive.length; },
+    setRun(id) { rid = id; if (id) runsStarted++; }, runEnded() { runsEnded++; },
+    setGameClock(f) { gt = f; }, setInRun(f) { inRun = f; },
+  };
+})();
+</script>
+
 <!-- ===================== UI ===================== -->
 <script id="game-ui">
 // 화면 그리기와 저장만 담당한다. 규칙은 전부 game-engine에 있다.
@@ -1470,6 +1667,180 @@ const STATIC = !!Q.noanim || (window.matchMedia && matchMedia('(prefers-reduced-
 if (Q.noanim) document.documentElement.classList.add('noanim');
 let META = loadMeta(), S = null, PAGE = 'lobby', REPORT = null;
 const prev = { money: null, hp: null, mental: null, rating: null, warn: 0, shown: 0 };
+
+// ---------- 플레이 로그 계측(AN). 화면 상태만 읽고 게임 상태는 바꾸지 않는다 ----------
+const TRK = { runT0: 0, shownAt: 0, shownScreen: null, lastView: null, lastHour: -1, missions: {}, danger: {}, offers: 0, picks: 0, lastBoard: null, lastEvent: null };
+AN.setGameClock(() => (S && PAGE === 'game' && S.screen && S.screen.kind !== 'end') ? S.t : null);
+AN.setInRun(() => (S && !S.summary && S.screen) ? {
+  run_no: S.run, run_ms: Date.now() - TRK.runT0, screen: S.screen.kind, stage: S.trip ? S.trip.stage : null, event_id: S.screen.eventId || null,
+  t: S.t, calls: S.calls, money: S.money, hp: S.hp, mental: S.mental, rating: S.rating, warn: S.warn, choices: S.choices,
+} : null);
+const anCall = (s, c) => ({
+  from: c.from, to: c.to, from_hub: region(c.from).hub, to_hub: region(c.to).hub, km: c.km, fare: c.fare, net: netFare(s, c.fare),
+  drive_min: driveMinutes(c.km), walk_min: pickupMin(s, c.pickupKm), pickup_km: c.pickupKm, tags: c.tags.slice(), special: c.special || null,
+  homeward: !!c.homeward, remote: !!c.remote, surge: !!c.surge, safe: !!c.safe, to_home: c.to === s.home,
+});
+const anStats = s => ({ t: s.t, money: s.money, hp: s.hp, mental: s.mental, rating: s.rating, warn: s.warn, calls: s.calls, combo: s.combo,
+  loc: s.loc, hub: region(s.loc).hub, idle_min: s.idleMin, drive_min: s.driveMin, move_spent: s.moveSpent, rests: s.rests });
+function anSnap(reason) { if (S) AN.track('stat_snapshot', Object.assign({ reason }, anStats(S))); }
+// 정산 전이라도 판정할 수 있는 미션의 진행 상태(결과 화면 판정과 같은 식, 퇴근 조건은 제외)
+function anMissionLive(s) {
+  const m = { calls: s.calls, net: s.money, rating: s.rating, taxiCount: s.taxiCount, maxCombo: s.maxCombo, lateCalls: s.lateCalls, warn: s.warn,
+    remoteCalls: s.remoteCalls, surgeCalls: s.surgeCalls, newCards: s.events.filter(id => !s.seenBefore[id]).length, moveSpent: s.moveSpent };
+  for (const id of s.missions) {
+    const M = MISSIONS.find(x => x.id === id);
+    if (M.when.some(w => w[0] === 'ending' || w[0] === 'homeT')) continue;
+    const done = testWhen(m, M.when);
+    if ((TRK.missions[id] || false) !== done) { TRK.missions[id] = done; AN.track('mission_progress', { mission: id, done, calls: s.calls, money: s.money }); }
+  }
+}
+function anScreenShown() {
+  if (!S || S.screen === TRK.shownScreen) return;
+  TRK.shownScreen = S.screen; TRK.shownAt = AN.activeNow();
+  const sc = S.screen;
+  if (sc.kind === 'board') {
+    const calls = sc.options.filter(o => o.grp === 'call').map(o => anCall(S, o.call));
+    TRK.offers++;
+    TRK.lastBoard = calls;
+    AN.track('call_offer', { n: calls.length, calls, actions: sc.options.filter(o => o.grp === 'act').map(o => o.act.t),
+      loc: S.loc, hub: region(S.loc).hub, surge: S.surge && S.t < S.surge.until ? S.surge.region : null, combo: S.combo, flash: !!S.flash, offer_no: TRK.offers });
+  } else if (sc.kind === 'event') {
+    const ev = EVENTS.find(e => e.id === sc.eventId);
+    AN.track('event_shown', { event_id: ev.id, no: ev.no, rare: !!ev.rare, is_new: !!sc.isNew, phase: ev.phase, stage: S.trip ? S.trip.stage : null,
+      tag_forced: !!(ev.cond && ev.cond.tag), chained: TRK.lastEvent === 'chain', n_choices: sc.options.length, disabled: sc.options.map(o => !!o.disabled) });
+  } else if (sc.kind === 'return') {
+    AN.track('return_offer', { loc: S.loc, hub: region(S.loc).hub, to: sc.to, km: roadKm(S.loc, sc.to),
+      modes: sc.options.filter(o => o.grp === 'move').map(o => ({ mode: o.mode, cost: o.cost })) });
+  } else if (sc.kind === 'home') {
+    AN.track('home_offer', { loc: S.loc, km: roadKm(S.loc, S.home), forced: S.pendingEnding !== 'normal' || S.t >= GAME.shiftEnd, ending: S.pendingEnding,
+      can_back: sc.options.some(o => o.act.t === 'back'), modes: sc.options.filter(o => o.grp === 'move').map(o => ({ mode: o.mode, cost: o.cost })) });
+  }
+}
+function anView() {
+  const name = PAGE === 'game' && S ? 'game_' + S.screen.kind : PAGE;
+  if (name === TRK.lastView) return;
+  AN.track('screen_view', { screen: name, prev: TRK.lastView });
+  TRK.lastView = name;
+}
+// 선택 직전 상태(엔진이 같은 객체를 고치므로 숫자·목록은 여기서 미리 뽑아 둔다)
+function anPre(i) {
+  const s = S, sc = s.screen, opt = sc.options[i];
+  if (!opt || opt.disabled) return null;
+  const a = opt.act, ms = Math.round(AN.activeNow() - TRK.shownAt);
+  const pre = { kind: sc.kind, a, ms, money: s.money, hp: s.hp, mental: s.mental, rating: s.rating, warn: s.warn, t: s.t, calls: s.calls,
+    combo: s.combo, comboEarned: s.comboEarned, logLen: s.log.length, loc: s.loc, surge: s.surge, pendingEnding: s.pendingEnding,
+    tripCall: s.trip ? anCall(s, s.trip.call) : null, rec: null };
+  if (sc.kind === 'intro') pre.rec = ['briefing_done', { decide_ms: ms }];
+  else if (sc.kind === 'board' && a.t === 'call') {
+    const calls = sc.options.filter(o => o.grp === 'call');
+    const fares = calls.map(o => o.call.fare).sort((x, y) => y - x), perMin = o => o.net / (o.min + o.walkMin);
+    const ppm = calls.map(perMin).sort((x, y) => y - x);
+    pre.rec = ['call_pick', { idx: a.i, n_offered: calls.length, decide_ms: ms, fare_rank: fares.indexOf(opt.call.fare) + 1, eff_rank: ppm.indexOf(perMin(opt)) + 1,
+      risky: opt.call.tags.length > 0 || !!opt.call.remote, combo: s.combo, hp: s.hp, mental: s.mental, call: anCall(s, opt.call),
+      alternatives: calls.filter(o => o !== opt).map(o => anCall(s, o.call)) }];
+  } else if (sc.kind === 'board') {
+    const calls = sc.options.filter(o => o.grp === 'call');
+    const p = { action: a.t, decide_ms: ms, n_calls: calls.length, best_fare: calls.length ? Math.max(...calls.map(o => o.call.fare)) : 0, hp: s.hp, mental: s.mental };
+    if (a.t === 'surgeMove') { const o = moveOptions(s, a.to, 'return').find(x => x.mode === a.mode); Object.assign(p, { mode: a.mode, to: a.to, cost: o ? o.cost : 0, min: o ? o.min : 0 }); }
+    pre.rec = ['board_action', p];
+  } else if (sc.kind === 'event') {
+    const ev = EVENTS.find(e => e.id === a.ev), ch = ev.choices[a.i];
+    pre.ev = ev; pre.ch = ch;
+    pre.rec = ['event_choice', { event_id: ev.id, no: ev.no, rare: !!ev.rare, phase: ev.phase, choice: a.i, label: ch.label, decide_ms: ms,
+      n_choices: sc.options.length, n_enabled: sc.options.filter(o => !o.disabled).length, n_outcomes: ch.outcomes.length }];
+  } else if (sc.kind === 'return') {
+    const mv = moveOptions(s, sc.to, 'return'), o = a.t === 'move' ? mv.find(x => x.mode === a.mode) : null;
+    const cheap = mv.slice().sort((x, y) => x.cost - y.cost)[0], fast = mv.slice().sort((x, y) => x.min - y.min)[0];
+    pre.moveHp = o ? o.hp : 0;
+    pre.rec = ['return_choice', { choice: a.t === 'move' ? a.mode : a.t, decide_ms: ms, from: s.loc, from_hub: region(s.loc).hub, to: sc.to, km: roadKm(s.loc, sc.to),
+      cost: o ? o.cost : 0, min: o ? o.min : 0, hp: o ? o.hp : 0, cheapest: cheap ? cheap.mode : null, fastest: fast ? fast.mode : null,
+      options: mv.map(x => ({ mode: x.mode, cost: x.cost, min: x.min, hp: x.hp })), late: s.t >= GAME.lastTrain, money_before: s.money, hp_before: s.hp }];
+  } else if (sc.kind === 'home') {
+    const mv = s.loc === s.home ? [{ mode: 'here', cost: 0, min: 5, hp: 0 }] : moveOptions(s, s.home, 'home');
+    const o = a.t === 'goHome' ? mv.find(x => x.mode === a.mode) : null;
+    pre.rec = ['home_choice', { choice: a.t === 'goHome' ? a.mode : 'back', decide_ms: ms, from: s.loc, km: roadKm(s.loc, s.home), cost: o ? o.cost : 0, min: o ? o.min : 0,
+      forced: s.pendingEnding !== 'normal' || s.t >= GAME.shiftEnd, ending: s.pendingEnding, money_before: s.money, hp_before: s.hp,
+      options: mv.map(x => ({ mode: x.mode, cost: x.cost, min: x.min, hp: x.hp })) }];
+  }
+  return pre;
+}
+// 선택 직후: 결과를 붙여 기록하고, 판정·부수 효과(취소·경고·할증·연속 콜·위험·미션)를 따로 남긴다
+function anChoice(pre) {
+  if (!pre || !S) return;
+  const a = pre.a;
+  const d = { money: S.money - pre.money, hp: S.hp - pre.hp, mental: S.mental - pre.mental, rating: Math.round((S.rating - pre.rating) * 100) / 100, warn: S.warn - pre.warn, t: S.t - pre.t };
+  const newLogs = S.log.slice(pre.logLen);
+  TRK.lastEvent = null;
+  if (pre.rec) {
+    const [name, p] = pre.rec;
+    p.after = S.screen.kind;
+    if (name === 'board_action') { p.delta = d; if (a.t === 'gwiga') p.gwiga_ok = !!(S.board[0] && S.board[0].special === '귀가콜'); }
+    if (name === 'event_choice') {
+      const flashText = S.flash ? S.flash.text : '';
+      const oi = pre.ch.outcomes.findIndex(o => flashText.startsWith(o.text)), out = pre.ch.outcomes[oi] || {};
+      Object.assign(p, { outcome: oi, outcome_p: out.p == null ? null : out.p, fx: out.fx || null, chain: (out.fx && out.fx.chain) || null, ended: S.screen.kind === 'end' });
+      if (out.fx && out.fx.chain) TRK.lastEvent = 'chain';
+    }
+    if (name === 'return_choice') p.fell = !!(a.mode === 'kick' && -d.hp > pre.moveHp);
+    AN.track(name, p);
+  }
+  for (const l of newLogs) {
+    if (/ 콜 취소$/.test(l)) AN.track('call_cancel', { by: pre.kind === 'event' ? a.ev : null, combo_lost: pre.combo, call: pre.tripCall });
+    if (/ 졸음 신고$/.test(l)) AN.track('warning', { source: 'sleepy', warn: S.warn, hp: S.hp });
+  }
+  if (pre.kind === 'event' && d.warn > 0) AN.track('warning', { source: a.ev, warn: S.warn });
+  if (S.surge && S.surge !== pre.surge) AN.track('surge', { region: S.surge.region, here: S.surge.region === S.loc, by: pre.kind === 'event' ? a.ev : 'random', until: S.surge.until });
+  if (S.calls > pre.calls) {
+    AN.track('call_done', { n: S.calls, combo: S.combo, call: pre.tripCall || (pre.rec && pre.rec[1].call) || null });
+    if (S.combo >= 2) AN.track('streak', { combo: S.combo, bonus: S.comboEarned - pre.comboEarned, total_bonus: S.comboEarned });
+    anSnap('call_done');
+  }
+  if (pre.combo >= 1 && S.combo === 0 && S.calls === pre.calls)
+    AN.track('streak_break', { combo: pre.combo, cause: a.t === 'rest' ? 'rest' : newLogs.some(l => / 콜 취소$/.test(l)) ? 'cancel' : a.t });
+  for (const [k, lim] of [['hp', GAME.sleepyHp], ['mental', GAME.grumpyMental]]) {
+    const now = S[k] < lim;
+    if (now && !TRK.danger[k]) AN.track('danger', { stat: k, value: S[k] });
+    TRK.danger[k] = now;
+  }
+  const hour = Math.floor(S.t / 60);
+  if (hour > TRK.lastHour && S.screen.kind !== 'end') { TRK.lastHour = hour; anSnap('hour'); }
+  if (pre.kind === 'return' || a.t === 'surgeMove') anSnap('after_move');
+  anMissionLive(S);
+}
+function anRunStart(from) {
+  const rid = AN.uuid(); AN.setRun(rid);
+  TRK.runT0 = Date.now(); TRK.lastHour = 0; TRK.missions = {}; TRK.danger = {}; TRK.offers = 0; TRK.picks = 0; TRK.shownScreen = null;
+  const h = META.history[0];
+  AN.track('run_start', { run_no: S.run, seed: S.seed, from, first_run: S.run === 1, rank: S.rank, rank_name: RANKS[S.rank].name, gear: META.gear.slice(),
+    goal: S.goal, missions: S.missions.slice(), home: S.home, start: S.loc, bank: META.bank, xp: META.xp, dex: dexCount(META), commission: S.commission,
+    prev: h ? { net: h.net, grade: h.grade, ending: h.ending } : null });
+  anSnap('run_start');
+}
+function anRunEnd() {
+  const m = S.summary, R = REPORT;
+  const result = m.ending === 'suspend' ? 'suspend' : m.ending === 'collapse' ? 'collapse' : m.ending === 'mental' ? 'mental' : m.net < 0 ? 'deficit' : m.goalHit ? 'goal' : 'quit';
+  anSnap('run_end');
+  AN.track('run_end', { result, ending: m.ending, goal_hit: m.goalHit, net: m.net, goal: m.goal, gross: m.gross, fees: m.fees, move_spent: m.moveSpent,
+    combo_bonus: m.comboEarned, calls: m.calls, choices: m.choices, offers: TRK.offers, run_ms: Date.now() - TRK.runT0, game_min: m.homeT, home_by: m.homeBy,
+    forced_end: m.homeT >= GAME.shiftEnd, idle_min: m.idleMin, drive_min: m.driveMin, idle_ratio: Math.round(m.idleRatio * 1000) / 1000, hourly: m.hourly,
+    hp: m.hp, mental: m.mental, rating: m.rating, warn: m.warn, grade: m.grade, walked_km: m.walkedKm, taxi: m.taxiCount, max_combo: m.maxCombo,
+    events: m.events, new_cards: R.newCards.length, rare: m.rareSeen, lotto: m.lottoWin, titles: m.titles.map(t => t.id),
+    missions_done: m.missions.filter(x => x.done).map(x => x.id), xp: m.xp.total, rank_before: R.before, rank_after: R.after, bank: META.bank, run_no: m.run });
+  for (const x of m.missions) if (x.done) AN.track('mission_complete', { mission: x.id });
+  for (const t of m.titles) AN.track('title_earned', { title: t.id, first: META.titles[t.id] === 1 });
+  for (const id of R.newCards) AN.track('card_new', { event_id: id, rare: !!EVENTS.find(e => e.id === id).rare, dex: dexCount(META) });
+  if (R.rankUp) AN.track('rank_up', { from: R.before, to: R.after, name: RANKS[R.after].name, run_no: m.run, xp: META.xp, new_gear: R.newGear });
+  AN.runEnded();
+  AN.flush();
+}
+function copyPlayLog() {
+  const txt = AN.exportJson(), n = AN.count;
+  AN.track('log_copy', { events: n, bytes: txt.length });
+  const ok = () => toast(`플레이 기록 ${n}건을 복사했습니다`);
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); ok(); } catch (e) { toast('복사 실패'); } ta.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(ok, fallback); else fallback();
+}
 
 function loadMeta() {
   if (Q.demo) return demoMeta();
@@ -1774,7 +2145,8 @@ function lobbyHtml() {
     <button class="btn primary" data-do="again">${first ? '첫 출근하기' : '출근하기'}<small>${META.runs + 1}번째 밤 · 20:00 ~ 05:30 · 한 판 5~8분</small></button>
     <div class="btnrow"><button class="btn" data-go="shop">장비 상점${buyable ? `<b>${buyable}개 구매 가능</b>` : ''}</button><button class="btn" data-go="dex">이벤트 도감<b class="num">${dexCount(META)} / ${EVENTS.length}</b></button><button class="btn" data-go="ranks">승급표<b>LV.${pr.idx + 1}</b></button></div>
     ${META.history.length ? `<div class="card" style="margin-top:12px"><span class="eyebrow">최근 밤</span><div style="margin-top:6px">${META.history.slice(0, 4).map(h => `<div class="hist"><span class="gr ${h.grade}">${h.grade}</span><span>${h.n}번째 밤 · ${esc(h.title)}</span><span class="w num" style="color:${h.net < 0 ? 'var(--bad)' : 'var(--text)'}">${wonS(h.net)}원</span></div>`).join('')}</div></div>` : `<div class="card" style="margin-top:12px"><span class="eyebrow">처음이신가요</span><p style="font-size:14px;margin-top:6px">콜을 골라 손님 차를 몰아 드리고, 걸어서든 셔틀로든 다시 번화가로 돌아옵니다. 밤이 끝나면 번 돈은 통장에, 경험은 등급에 쌓입니다. 목표는 내 업체 간판.</p></div>`}
-    <div class="foot">시제품 v0.2 · 등장하는 앱·업체는 모두 가상입니다<br>© January Effect ${META.runs ? '· <button data-do="reset">기록 초기화</button>' : ''}</div>`;
+    <div class="foot">시제품 v0.2 · 등장하는 앱·업체는 모두 가상입니다<br>© January Effect ${META.runs ? '· <button data-do="reset">기록 초기화</button>' : ''}
+      <span class="privacy">더 재밌게 만들려고 익명 플레이 기록을 모읍니다(이름·연락처 없음) · <button data-do="copylog">내 플레이 기록 복사</button></span></div>`;
 }
 function shopHtml() {
   const rk = rankIndex(META);
@@ -1811,21 +2183,36 @@ function render() {
   const html = PAGE === 'lobby' ? lobbyHtml() : PAGE === 'shop' ? shopHtml() : PAGE === 'dex' ? dexHtml() : PAGE === 'ranks' ? ranksHtml() : gameHtml();
   $('#view').innerHTML = `<div class="screen">${html}</div>`;
   runCounters();
+  anView();
+  if (PAGE === 'game') anScreenShown();
 }
-function go(page) { PAGE = page; render(); window.scrollTo(0, 0); }
-function startRun(seed) {
+function go(page) {
+  const from = PAGE === 'game' && S ? 'game_' + S.screen.kind : PAGE;
+  PAGE = page;
+  if (page === 'shop') AN.track('shop_view', { from, bank: META.bank, rank: rankIndex(META), buyable: GEAR.filter(g => gearState(META, g) === 'ok').map(g => g.id), owned: META.gear.length });
+  else if (page === 'dex') AN.track('collection_view', { from, dex: dexCount(META), titles: TITLES.filter(t => META.titles[t.id]).length });
+  else if (page === 'ranks') AN.track('ranks_view', { from, rank: rankIndex(META), xp: META.xp });
+  render(); window.scrollTo(0, 0);
+}
+function startRun(seed, from) {
+  if (S && !S.summary) { const r = { run_no: S.run, run_ms: Date.now() - TRK.runT0, screen: S.screen.kind, t: S.t, calls: S.calls, money: S.money }; AN.track('run_abandon', r); }
   S = newGame(seed != null ? seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0, META);
-  REPORT = null; prev.money = null; go('game');
+  REPORT = null; prev.money = null;
+  anRunStart(from || 'unknown');
+  go('game');
 }
 function finishIfEnded() {
   if (!S || S.screen.kind !== 'end' || REPORT) return;
   REPORT = applyRun(META, S.summary); save();
+  anRunEnd();
 }
 function doChoice(i, silent) {
   const kindBefore = S.screen.kind;
+  const pre = S.screen.options[i] && S.screen.options[i].act.t !== 'restart' ? anPre(i) : null;
   const r = choose(S, i);
   if (r === false) return;
-  if (r === 'restart') return startRun();
+  if (r === 'restart') { AN.track('replay_click', { from: 'end_option', last: S.summary ? S.summary.ending : null }); return startRun(undefined, 'replay'); }
+  anChoice(pre);
   finishIfEnded();
   if (silent) return;
   if (S.screen.kind === 'event') vib(S.screen.rare ? [20, 40, 20, 40, 60] : 18); else vib(8);
@@ -1842,35 +2229,53 @@ function showPromo(R) {
     <div class="pk">${esc(rk.perk)}<br>오늘 밤 목표가 ${wonS(GAME.goals[R.after])}원으로 오릅니다.</div>
     <button class="btn primary" data-close>좋았어</button></div>`;
   ov.hidden = false; vib([30, 60, 30, 60, 120]);
+  AN.track('promo_view', { to: R.after }); TRK.promoAt = Date.now();
 }
 function share() {
   const txt = shareText(S, META);
+  const m = S.summary, base = { result: m ? m.ending : null, grade: m ? m.grade : null, net: m ? m.net : null, run_no: m ? m.run : null };
+  const method = navigator.share ? 'share_sheet' : navigator.clipboard && window.isSecureContext ? 'clipboard' : 'execCommand';
+  AN.track('share_click', Object.assign({ method }, base));
+  const done = (ok, how) => AN.track('share_copy', Object.assign({ method: how || method, ok }, base));
   const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); toast('결과를 복사했습니다'); } catch (e) { toast('복사 실패: 화면을 캡처해 주세요'); } ta.remove(); };
-  if (navigator.share) navigator.share({ text: txt }).catch(() => {});
-  else if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => toast('결과를 복사했습니다'), fallback);
+    try { document.execCommand('copy'); toast('결과를 복사했습니다'); done(true, 'execCommand'); } catch (e) { toast('복사 실패: 화면을 캡처해 주세요'); done(false, 'execCommand'); } ta.remove(); };
+  if (navigator.share) navigator.share({ text: txt }).then(() => done(true), e => done(false, e && e.name === 'AbortError' ? 'share_cancel' : 'share_sheet'));
+  else if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => { toast('결과를 복사했습니다'); done(true); }, fallback);
   else fallback();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-i],[data-go],[data-do],[data-buy],[data-close]');
   if (!b || b.disabled) return;
-  if (b.dataset.close != null) { $('#overlay').hidden = true; return; }
+  if (b.dataset.close != null) { $('#overlay').hidden = true; AN.track('promo_close', { view_ms: Date.now() - (TRK.promoAt || Date.now()) }); return; }
   if (b.dataset.i != null) return doChoice(Number(b.dataset.i));
   if (b.dataset.go) return go(b.dataset.go);
   if (b.dataset.buy) {
-    if (buyGear(META, b.dataset.buy)) { save(); vib([20, 40, 40]); toast(GEAR.find(g => g.id === b.dataset.buy).name + ' 구매 완료'); render(); }
+    const g = GEAR.find(x => x.id === b.dataset.buy), bankBefore = META.bank;
+    if (buyGear(META, b.dataset.buy)) {
+      AN.track('shop_buy', { gear: g.id, cost: g.cost, bank_before: bankBefore, bank_after: META.bank, nth: META.gear.length, rank: rankIndex(META), runs: META.runs, from: S && S.screen.kind === 'end' ? 'end' : 'lobby' });
+      save(); vib([20, 40, 40]); toast(g.name + ' 구매 완료'); render();
+    }
     return;
   }
   const d = b.dataset.do;
-  if (d === 'again') startRun();
+  if (d === 'again') {
+    const fromEnd = PAGE === 'game' && S && S.screen.kind === 'end';
+    if (fromEnd) AN.track('replay_click', { from: 'end', last: S.summary.ending, grade: S.summary.grade, run_no: S.summary.run });
+    else AN.track('lobby_start', { first: META.runs === 0, runs: META.runs });
+    startRun(undefined, fromEnd ? 'replay' : 'lobby');
+  }
   else if (d === 'share') share();
-  else if (d === 'reset') { if (confirm('등급·통장·도감 기록을 모두 지울까요?')) { META = newMeta(); S = null; save(); go('lobby'); } }
+  else if (d === 'copylog') copyPlayLog();
+  else if (d === 'reset') { if (confirm('등급·통장·도감 기록을 모두 지울까요?')) { AN.track('data_reset', { runs: META.runs, rank: rankIndex(META) }); META = newMeta(); S = null; save(); go('lobby'); } }
 });
+
+document.addEventListener('toggle', e => { if (e.target.tagName === 'DETAILS' && e.target.open) AN.track('night_log_open', { run_no: S ? S.run : null }); }, true);
+AN.sessionStart({ runs: META.runs, rank: rankIndex(META), bank: META.bank, dex: dexCount(META), first_run: META.runs === 0, demo: !!Q.demo });
 
 // 테스트·스크린샷용 해시: #seed=N &auto=N(N번 자동 선택) &until=board|event|return|home|end(&nth=K &rare) &quit=분 &page=shop|dex|ranks &demo &nosave &noov &noanim
 (function () {
   if (Q.auto == null && !Q.until) { if (Q.page) PAGE = Q.page; return; }
-  startRun(Q.seed != null ? Number(Q.seed) : undefined);
+  startRun(Q.seed != null ? Number(Q.seed) : undefined, 'debug_hash');
   let n = 0, hits = 0;
   const quitT = Number(Q.quit || 430), nth = Number(Q.nth || 1);
   while (S.screen.kind !== 'end' && n++ < 500) {
